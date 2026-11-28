@@ -1,5 +1,14 @@
 import type { PlayByPlay } from "@/types/database";
 
+/** FIBA: a partir da 5.ª falta de equipa no período, a equipa entra em bónus (lances livres). */
+export const BONUS_THRESHOLD = 5;
+/** FIBA: um jogador é desqualificado ao atingir 5 faltas pessoais. */
+export const FOUL_OUT_LIMIT = 5;
+/** FIBA: descontos de tempo permitidos por metade (1ª: períodos 1-2, 2ª: períodos 3-4). Prolongamento: 1 por período extra. */
+export const TIMEOUTS_FIRST_HALF = 2;
+export const TIMEOUTS_SECOND_HALF = 3;
+export const TIMEOUTS_OVERTIME = 1;
+
 export interface DerivedPlayerStats {
   pts: number;
   fg2_made: number; fg2_att: number;
@@ -30,6 +39,7 @@ export interface DeriveResult {
   awayRebOff: number;
   awayRebDef: number;
   awayPts: number;
+  awayTurnovers: number;
 }
 
 export function deriveStats(plays: PlayByPlay[], currentPeriod: number): DeriveResult {
@@ -39,6 +49,7 @@ export function deriveStats(plays: PlayByPlay[], currentPeriod: number): DeriveR
   let awayRebOff = 0;
   let awayRebDef = 0;
   let awayPts = 0;
+  let awayTurnovers = 0;
 
   for (const play of plays) {
     // Jogadas anuladas (soft-delete) não contam (STA-16)
@@ -87,6 +98,7 @@ export function deriveStats(plays: PlayByPlay[], currentPeriod: number): DeriveR
       awayPts += play.points_delta ?? 0;
       if (play.event_type === "rebound_off") awayRebOff++;
       if (play.event_type === "rebound_def") awayRebDef++;
+      if (play.event_type === "turnover") awayTurnovers++;
       // Away team fouls for current period (tec does NOT count)
       if (play.period === currentPeriod) {
         if (["foul_def", "foul_of", "foul_anti"].includes(play.event_type)) {
@@ -96,7 +108,32 @@ export function deriveStats(plays: PlayByPlay[], currentPeriod: number): DeriveR
     }
   }
 
-  return { playerMap, homeFouls, awayFouls, awayRebOff, awayRebDef, awayPts };
+  return { playerMap, homeFouls, awayFouls, awayRebOff, awayRebDef, awayPts, awayTurnovers };
+}
+
+export interface TimeoutCounts {
+  home: number;
+  away: number;
+  max: number;
+  /** "1st half" | "2nd half" | "OT" */
+  label: string;
+}
+
+/** Descontos de tempo já pedidos na metade/prolongamento corrente, e o limite FIBA aplicável. */
+export function deriveTimeouts(plays: { period: number; event_type: string; is_home_team: boolean; deleted_at?: string | null }[], currentPeriod: number): TimeoutCounts {
+  const inFirstHalf = currentPeriod <= 2;
+  const inSecondHalf = currentPeriod >= 3 && currentPeriod <= 4;
+  const periodsInWindow = inFirstHalf ? [1, 2] : inSecondHalf ? [3, 4] : [currentPeriod];
+  let home = 0, away = 0;
+  for (const p of plays) {
+    if (p.deleted_at) continue;
+    if (p.event_type !== "timeout") continue;
+    if (!periodsInWindow.includes(p.period)) continue;
+    if (p.is_home_team) home++; else away++;
+  }
+  const max = inFirstHalf ? TIMEOUTS_FIRST_HALF : inSecondHalf ? TIMEOUTS_SECOND_HALF : TIMEOUTS_OVERTIME;
+  const label = inFirstHalf ? "1st half" : inSecondHalf ? "2nd half" : "OT";
+  return { home, away, max, label };
 }
 
 /** Junta o tempo jogado (segundos por jogador) ao mapa de estatísticas. */

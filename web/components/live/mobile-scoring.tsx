@@ -3,7 +3,7 @@
 import { useState, useMemo } from "react";
 import type { PlayEventType, PlayByPlay, GameSession } from "@/types/database";
 import type { PlayerWithUser } from "@/types/database";
-import { deriveStats, withSecondsPlayed } from "@/lib/live/derive-stats";
+import { deriveStats, withSecondsPlayed, deriveTimeouts, BONUS_THRESHOLD, FOUL_OUT_LIMIT } from "@/lib/live/derive-stats";
 import { computeSecondsPlayed, formatMinutes, type CourtStint } from "@/lib/live/minutes";
 import { formatClock } from "@/hooks/use-live-game";
 import { MONO, SANS } from "./tokens";
@@ -30,6 +30,7 @@ interface LiveGameHandle {
   recordOpponentMiss: (pts: 1 | 2 | 3) => Promise<void>;
   recordOpponentFoul: (type: FoulType) => Promise<void>;
   recordOpponentReb: (type: "reb_off" | "reb_def") => Promise<void>;
+  recordOpponentTurnover?: () => Promise<void>;
   startClock: () => Promise<void>;
   stopClock: () => Promise<void>;
   substitutePlayer: (inId: string, outId: string) => Promise<void>;
@@ -143,6 +144,14 @@ function PlayerRow({ player, pts, fouls, secs, isSelected, isSubTarget, isPendin
             {fouls}F
           </span>
         )}
+        {fouls >= FOUL_OUT_LIMIT && (
+          <span style={{
+            fontSize: 8, fontWeight: 800, color: "white",
+            background: "var(--danger)", borderRadius: 4, padding: "1px 4px",
+          }}>
+            OUT
+          </span>
+        )}
         {isPendingIn && (
           <span style={{ fontSize: 9, fontWeight: 800, color: "var(--accent)", letterSpacing: "0.05em" }}>↑IN</span>
         )}
@@ -194,7 +203,7 @@ function ActionButton({ event: _event, label, sub, actionStyle, enabled, onClick
 export function MobileScoringScreen({ game, userId: _userId, clubName = "Home", onNextPeriod, onFinish, onOpenTutorial }: MobileScoringScreenProps) {
   const {
     session, roster, onCourt, bench, plays, stints, clockSecs, recording,
-    recordPlay, recordOpponentPoints, recordOpponentMiss, recordOpponentFoul, recordOpponentReb,
+    recordPlay, recordOpponentPoints, recordOpponentMiss, recordOpponentFoul, recordOpponentReb, recordOpponentTurnover,
     startClock, stopClock, substitutePlayer, setLineup, undoPlay, callTimeout,
   } = game;
 
@@ -204,10 +213,24 @@ export function MobileScoringScreen({ game, userId: _userId, clubName = "Home", 
   const [bottomTab, setBottomTab] = useState<"banco" | "feed" | null>(null);
   const [showOpp, setShowOpp] = useState(false);
 
-  const { playerMap: basePlayerMap, homeFouls, awayFouls } = useMemo(
+  const { playerMap: basePlayerMap, homeFouls, awayFouls, awayTurnovers } = useMemo(
     () => deriveStats(plays, session?.current_period ?? 1),
     [plays, session?.current_period]
   );
+  const { home: homeTimeouts, away: awayTimeouts, max: timeoutsMax, label: timeoutsLabel } = useMemo(
+    () => deriveTimeouts(plays, session?.current_period ?? 1),
+    [plays, session?.current_period]
+  );
+  function handleMobileTimeout(team: "home" | "away") {
+    if (!callTimeout) return;
+    const used = team === "home" ? homeTimeouts : awayTimeouts;
+    if (used >= timeoutsMax) {
+      const who = team === "home" ? clubName : "The opponent";
+      if (!window.confirm(`${who} has already used all ${timeoutsMax} timeouts for the ${timeoutsLabel}. Record another one anyway?`)) return;
+    }
+    void callTimeout(team);
+    setDrawerOpen(false);
+  }
   const clockWhole = Math.floor(clockSecs);
   const playerMap = useMemo(
     () => withSecondsPlayed(
@@ -288,7 +311,7 @@ export function MobileScoringScreen({ game, userId: _userId, clubName = "Home", 
               background: "var(--dangerSoft)", padding: "1px 5px",
               borderRadius: 4, marginLeft: 4,
             }}>
-              TF {homeFouls}
+              TF {homeFouls}{homeFouls >= BONUS_THRESHOLD ? " · BONUS" : ""}
             </span>
           )}
         </div>
@@ -382,8 +405,17 @@ export function MobileScoringScreen({ game, userId: _userId, clubName = "Home", 
             </button>
           ))}
           <span style={{ fontSize: 10, fontWeight: 700, color: "var(--muted)" }}>
-            {awayFouls}/5
+            {awayFouls}/5{awayFouls >= BONUS_THRESHOLD ? " BONUS" : ""}
           </span>
+          {recordOpponentTurnover && (
+            <button onClick={() => recordOpponentTurnover()} style={{
+              height: 40, padding: "0 10px", borderRadius: 8, border: "1px solid var(--line)",
+              background: "var(--chip)", color: "var(--text)", cursor: "pointer",
+              fontFamily: SANS, fontSize: 10, fontWeight: 800, marginLeft: 6,
+            } as React.CSSProperties}>
+              TOV ({awayTurnovers})
+            </button>
+          )}
         </div>
       )}
 
@@ -660,18 +692,24 @@ export function MobileScoringScreen({ game, userId: _userId, clubName = "Home", 
                   fontSize: 9, fontWeight: 800, letterSpacing: "0.1em",
                   color: "var(--muted)", textTransform: "uppercase", marginBottom: 8,
                 }}>
-                  TIMEOUT
+                  TIMEOUT · {timeoutsLabel}
                 </div>
                 <div style={{ display: "flex", gap: 8 }}>
-                  {(["home", "away"] as const).map((team) => (
-                    <button key={team} onClick={() => { void callTimeout(team); setDrawerOpen(false); }} style={{
-                      height: 44, flex: 1, borderRadius: 8, border: "1px solid var(--line)",
-                      background: "var(--chip)", color: "var(--text)", cursor: "pointer",
-                      fontFamily: SANS, fontSize: 11, fontWeight: 700,
-                    } as React.CSSProperties}>
-                      {team === "home" ? "US" : "OPP"}
-                    </button>
-                  ))}
+                  {(["home", "away"] as const).map((team) => {
+                    const used = team === "home" ? homeTimeouts : awayTimeouts;
+                    const exhausted = used >= timeoutsMax;
+                    return (
+                      <button key={team} onClick={() => handleMobileTimeout(team)} style={{
+                        height: 44, flex: 1, borderRadius: 8,
+                        border: `1px solid ${exhausted ? "var(--danger)" : "var(--line)"}`,
+                        background: exhausted ? "var(--dangerSoft)" : "var(--chip)",
+                        color: exhausted ? "var(--danger)" : "var(--text)", cursor: "pointer",
+                        fontFamily: SANS, fontSize: 11, fontWeight: 700,
+                      } as React.CSSProperties}>
+                        {team === "home" ? "US" : "OPP"} ({used}/{timeoutsMax})
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -691,6 +729,7 @@ export function MobileScoringScreen({ game, userId: _userId, clubName = "Home", 
                     color: homeFouls >= 4 ? "var(--danger)" : "var(--text)",
                   }}>
                     {homeFouls}<span style={{ fontSize: 12, color: "var(--muted)" }}>/5</span>
+                    {homeFouls >= BONUS_THRESHOLD && <span style={{ fontSize: 10, marginLeft: 4 }}>BONUS</span>}
                   </div>
                 </div>
                 <div>
@@ -700,6 +739,7 @@ export function MobileScoringScreen({ game, userId: _userId, clubName = "Home", 
                     color: awayFouls >= 4 ? "var(--danger)" : "var(--text)",
                   }}>
                     {awayFouls}<span style={{ fontSize: 12, color: "var(--muted)" }}>/5</span>
+                    {awayFouls >= BONUS_THRESHOLD && <span style={{ fontSize: 10, marginLeft: 4 }}>BONUS</span>}
                   </div>
                 </div>
               </div>

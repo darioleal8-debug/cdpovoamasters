@@ -5,6 +5,7 @@ import { formatMinutes } from "@/lib/live/minutes";
 import type { GameSession, PlayByPlay, PlayEventType } from "@/types/database";
 import type { PlayerWithUser } from "@/types/database";
 import type { DerivedPlayerStats } from "@/lib/live/derive-stats";
+import { deriveTimeouts, BONUS_THRESHOLD, FOUL_OUT_LIMIT } from "@/lib/live/derive-stats";
 import { formatClock } from "@/hooks/use-live-game";
 import { MONO, SANS } from "./tokens";
 import { PeriodBar } from "@/components/live/period-bar";
@@ -33,6 +34,7 @@ export interface Layout1aProps {
   onRecordOpponentMiss: (pts: 1 | 2 | 3) => Promise<void>;
   onRecordOpponentFoul: (type: FoulType) => Promise<void>;
   onRecordOpponentReb: (type: "reb_off" | "reb_def") => Promise<void>;
+  onRecordOpponentTurnover: () => Promise<void>;
   onStartClock: () => Promise<void>;
   onStopClock: () => Promise<void>;
   onNextPeriod: () => void;
@@ -128,14 +130,27 @@ function Panel({ children, style }: { children: React.ReactNode; style?: React.C
 
 function Scoreboard1a({
   session, clockSecs, homeFouls, awayFouls, awayRebOff, awayRebDef,
+  homeTimeouts, awayTimeouts, timeoutsMax, timeoutsLabel,
   onStartClock, onStopClock, onNextPeriod, onFinish, onTimeout, clubName,
 }: {
   session: GameSession; clockSecs: number; homeFouls: number; awayFouls: number;
   awayRebOff: number; awayRebDef: number;
+  homeTimeouts: number; awayTimeouts: number; timeoutsMax: number; timeoutsLabel: string;
   onStartClock: () => void; onStopClock: () => void; onNextPeriod: () => void; onFinish: () => void;
   onTimeout?: (team: "home" | "away") => void; clubName?: string;
 }) {
   const running = session.clock_running;
+
+  function handleTimeout(team: "home" | "away") {
+    if (!onTimeout) return;
+    const used = team === "home" ? homeTimeouts : awayTimeouts;
+    if (used >= timeoutsMax) {
+      const who = team === "home" ? (clubName ?? "This team") : "The opponent";
+      const ok = window.confirm(`${who} has already used all ${timeoutsMax} timeouts for the ${timeoutsLabel}. Record another one anyway?`);
+      if (!ok) return;
+    }
+    onTimeout(team);
+  }
   return (
     <div style={{ display: "flex", gap: 14 }}>
       {/* Score panel */}
@@ -164,6 +179,11 @@ function Scoreboard1a({
             </span>
             <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.08em", color: awayFouls >= 4 ? "var(--danger)" : "var(--muted)", fontFamily: SANS }}>
               FOULS {awayFouls}/5
+              {awayFouls >= BONUS_THRESHOLD && (
+                <span style={{ marginLeft: 6, padding: "1px 6px", borderRadius: 999, background: "var(--danger)", color: "white", fontSize: 9, letterSpacing: "0.06em" }}>
+                  BONUS
+                </span>
+              )}
             </span>
           </div>
         </div>
@@ -201,26 +221,38 @@ function Scoreboard1a({
             onNextPeriod={onNextPeriod} onFinish={onFinish} />
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase", fontFamily: SANS }}>
+          <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: homeFouls >= 4 ? "var(--danger)" : "var(--muted)", textTransform: "uppercase", fontFamily: SANS }}>
             TEAM FOULS {homeFouls}/5
+            {homeFouls >= BONUS_THRESHOLD && (
+              <span style={{ marginLeft: 6, padding: "1px 6px", borderRadius: 999, background: "var(--danger)", color: "white", fontSize: 9, letterSpacing: "0.06em" }}>
+                BONUS
+              </span>
+            )}
           </span>
           <Pips count={homeFouls} />
         </div>
         {onTimeout && (
           <div style={{ display: "flex", gap: 8 }}>
-            {(["home", "away"] as const).map((team) => (
-              <button
-                key={team}
-                onClick={() => onTimeout(team)}
-                style={{
-                  flex: 1, height: 38, borderRadius: 10, cursor: "pointer",
-                  fontFamily: SANS, fontSize: 12, fontWeight: 700,
-                  background: "var(--chip)", border: "1px solid var(--line)", color: "var(--text)",
-                }}
-              >
-                Timeout {team === "home" ? "us" : "opp."}
-              </button>
-            ))}
+            {(["home", "away"] as const).map((team) => {
+              const used = team === "home" ? homeTimeouts : awayTimeouts;
+              const exhausted = used >= timeoutsMax;
+              return (
+                <button
+                  key={team}
+                  onClick={() => handleTimeout(team)}
+                  title={`${used}/${timeoutsMax} used (${timeoutsLabel})`}
+                  style={{
+                    flex: 1, height: 38, borderRadius: 10, cursor: "pointer",
+                    fontFamily: SANS, fontSize: 12, fontWeight: 700,
+                    background: exhausted ? "var(--dangerSoft)" : "var(--chip)",
+                    border: `1px solid ${exhausted ? "var(--danger)" : "var(--line)"}`,
+                    color: exhausted ? "var(--danger)" : "var(--text)",
+                  }}
+                >
+                  Timeout {team === "home" ? "us" : "opp."} ({used}/{timeoutsMax})
+                </button>
+              );
+            })}
           </div>
         )}
       </Panel>
@@ -231,14 +263,15 @@ function Scoreboard1a({
 // ── Opponent bar ───────────────────────────────────────────────────────────────
 
 function OpponentBar({
-  session, awayFouls, awayRebOff, awayRebDef, recording,
-  onRecordOpponentPoints, onRecordOpponentMiss, onRecordOpponentFoul, onRecordOpponentReb,
+  session, awayFouls, awayRebOff, awayRebDef, awayTurnovers, recording,
+  onRecordOpponentPoints, onRecordOpponentMiss, onRecordOpponentFoul, onRecordOpponentReb, onRecordOpponentTurnover,
 }: {
-  session: GameSession; awayFouls: number; awayRebOff: number; awayRebDef: number; recording: boolean;
+  session: GameSession; awayFouls: number; awayRebOff: number; awayRebDef: number; awayTurnovers: number; recording: boolean;
   onRecordOpponentPoints: (pts: 1|2|3) => void;
   onRecordOpponentMiss: (pts: 1|2|3) => void;
   onRecordOpponentFoul: (type: FoulType) => void;
   onRecordOpponentReb: (type: "reb_off"|"reb_def") => void;
+  onRecordOpponentTurnover: () => void;
 }) {
   const btnBase: React.CSSProperties = {
     fontFamily: SANS, fontWeight: 800, fontSize: 13, height: 46, borderRadius: 10,
@@ -294,6 +327,13 @@ function OpponentBar({
           </div>
         </div>
 
+        {/* Turnovers */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase", fontFamily: SANS }}>TURNOVERS</span>
+          <button onClick={() => onRecordOpponentTurnover()} disabled={recording}
+            style={{ ...btnBase, padding: "0 12px" }}>TURNOVER ({awayTurnovers})</button>
+        </div>
+
         {/* Opponent fouls */}
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase", fontFamily: SANS }}>OPPONENT FOULS</span>
@@ -311,8 +351,13 @@ function OpponentBar({
 
         {/* Pips */}
         <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-end" }}>
-          <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase", fontFamily: SANS }}>
+          <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: awayFouls >= 4 ? "var(--danger)" : "var(--muted)", textTransform: "uppercase", fontFamily: SANS }}>
             TEAM FOULS {awayFouls}/5
+            {awayFouls >= BONUS_THRESHOLD && (
+              <span style={{ marginLeft: 6, padding: "1px 6px", borderRadius: 999, background: "var(--danger)", color: "white", fontSize: 9, letterSpacing: "0.06em" }}>
+                BONUS
+              </span>
+            )}
           </span>
           <Pips count={awayFouls} />
         </div>
@@ -464,11 +509,13 @@ function PlayLog({
 export function Layout1a({
   session, roster, onCourt, bench, plays, derivedStats, clockSecs, recording,
   homeFouls, awayFouls, awayRebOff, awayRebDef,
-  onRecordPlay, onRecordOpponentPoints, onRecordOpponentMiss, onRecordOpponentFoul, onRecordOpponentReb,
+  onRecordPlay, onRecordOpponentPoints, onRecordOpponentMiss, onRecordOpponentFoul, onRecordOpponentReb, onRecordOpponentTurnover,
   onStartClock, onStopClock, onNextPeriod, onFinish, onSubstitute, onSetLineup, onUndoPlay, onTimeout, clubName,
 }: Layout1aProps) {
   const [selectedPlayer, setSelectedPlayer] = useState<PlayerWithUser | null>(null);
   const [pendingIn, setPendingIn] = useState<string | null>(null);
+  const awayTurnovers = plays.filter((p) => !p.is_home_team && p.event_type === "turnover" && !(p as { deleted_at?: string | null }).deleted_at).length;
+  const { home: homeTimeouts, away: awayTimeouts, max: timeoutsMax, label: timeoutsLabel } = deriveTimeouts(plays, session.current_period);
 
   function getStats(pid: string) { return derivedStats.get(pid); }
 
@@ -524,18 +571,20 @@ export function Layout1a({
       <Scoreboard1a
         session={session} clockSecs={clockSecs} homeFouls={homeFouls}
         awayFouls={awayFouls} awayRebOff={awayRebOff} awayRebDef={awayRebDef}
+        homeTimeouts={homeTimeouts} awayTimeouts={awayTimeouts} timeoutsMax={timeoutsMax} timeoutsLabel={timeoutsLabel}
         onStartClock={onStartClock} onStopClock={onStopClock} onNextPeriod={onNextPeriod} onFinish={onFinish}
         onTimeout={onTimeout} clubName={clubName}
       />
 
       {/* Opponent bar */}
       <OpponentBar
-        session={session} awayFouls={awayFouls} awayRebOff={awayRebOff} awayRebDef={awayRebDef}
+        session={session} awayFouls={awayFouls} awayRebOff={awayRebOff} awayRebDef={awayRebDef} awayTurnovers={awayTurnovers}
         recording={recording}
         onRecordOpponentPoints={onRecordOpponentPoints}
         onRecordOpponentMiss={onRecordOpponentMiss}
         onRecordOpponentFoul={onRecordOpponentFoul}
         onRecordOpponentReb={onRecordOpponentReb}
+        onRecordOpponentTurnover={onRecordOpponentTurnover}
       />
 
       {/* EM CAMPO section */}
@@ -569,6 +618,15 @@ export function Layout1a({
                       <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text)" }}>
                         {player.user.name}
                       </span>
+                      {fouls >= FOUL_OUT_LIMIT && (
+                        <span style={{
+                          marginLeft: "auto", padding: "2px 8px", borderRadius: 999,
+                          background: "var(--danger)", color: "white", fontSize: 10, fontWeight: 800,
+                          letterSpacing: "0.04em", whiteSpace: "nowrap",
+                        }}>
+                          ⚠ FOULED OUT
+                        </span>
+                      )}
                     </div>
                     <div style={{ display: "flex", gap: 16 }}>
                       {[["MIN", formatMinutes(stats?.secs_played)], ["PTS", pts], ["REB", reb], ["AST", ast], ["PF", fouls]].map(([lbl, val]) => (
