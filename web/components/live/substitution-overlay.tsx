@@ -36,6 +36,18 @@ const COURT_RATIO = COURT_VIEW_W / COURT_VIEW_H;
 
 type Slots = (string | null)[];
 
+/** Bench blocks, one per natural position (order follows the court: 1, 2-3, 4-5). */
+const BENCH_GROUPS: { key: string; label: string; hint: string }[] = [
+  { key: "base", label: "BASES", hint: "pos. 1" },
+  { key: "extremo", label: "EXTREMOS", hint: "pos. 2–3" },
+  { key: "poste", label: "POSTES", hint: "pos. 4–5" },
+  { key: "none", label: "SEM POSIÇÃO", hint: "" },
+];
+
+function benchGroupKey(p: PlayerWithUser): string {
+  return p.position && NATURAL[p.position] ? p.position : "none";
+}
+
 /**
  * Natural positions → slot indexes (0 = position 1 … 4 = position 5).
  * base → 1; extremo → 2/3; poste → 4/5. `primary` are the slots a player naturally fits;
@@ -357,41 +369,56 @@ export function SubstitutionOverlay({ onCourt, bench, derivedStats, recording, o
           <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.08em", color: "var(--muted)" }}>
             BANCO · {bench.length}
           </span>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 10 }}>
-            {bench.map((player) => {
-              const stats = derivedStats.get(player.user_id);
-              const isArmed = armed === player.user_id;
-              const isDragging = drag?.id === player.user_id;
-              return (
-                <div
-                  key={player.user_id}
-                  onPointerDown={(e) => handleBenchPointerDown(player.user_id, e)}
-                  onPointerMove={handleBenchPointerMove}
-                  onPointerUp={handleBenchPointerUp}
-                  style={{
-                    display: "flex", alignItems: "center", gap: 10, minHeight: 84,
-                    padding: "12px 14px", borderRadius: 14, cursor: recording ? "default" : "grab",
-                    background: isArmed ? "var(--accentSoft)" : "var(--chip)", color: "var(--text)",
-                    border: isArmed ? "2px solid var(--accent)" : "2px solid var(--line)",
-                    opacity: isDragging ? 0.4 : 1,
-                    touchAction: "none", userSelect: "none",
-                  }}
-                >
-                  <span style={{ fontFamily: MONO, fontWeight: 800, fontSize: 28, color: "var(--muted)", minWidth: 36, textAlign: "center" }}>
-                    {player.jersey_number ?? "–"}
-                  </span>
-                  <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-                    <span style={{ fontSize: 14, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      {liveName(player.user.name)}
-                    </span>
-                    <span style={{ fontSize: 12, color: "var(--muted)" }}>
-                      {stats?.pts ?? 0} pts · {formatMinutes(stats?.secs_played)}
-                    </span>
-                  </span>
+          {BENCH_GROUPS.map((group) => {
+            const members = bench
+              .filter((p) => benchGroupKey(p) === group.key)
+              .sort((x, y) => (x.jersey_number ?? 999) - (y.jersey_number ?? 999));
+            if (members.length === 0) return null;
+            return (
+              <div key={group.key} data-bench-group={group.key} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <div style={{ display: "flex", alignItems: "baseline", gap: 8, borderBottom: "1px solid var(--line)", paddingBottom: 4 }}>
+                  <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: "0.08em", color: "var(--text)" }}>{group.label}</span>
+                  {group.hint && <span style={{ fontSize: 11, color: "var(--muted)" }}>{group.hint}</span>}
+                  <span style={{ marginLeft: "auto", fontFamily: MONO, fontSize: 12, fontWeight: 700, color: "var(--muted)" }}>{members.length}</span>
                 </div>
-              );
-            })}
-          </div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 10 }}>
+                  {members.map((player) => {
+                    const stats = derivedStats.get(player.user_id);
+                    const isArmed = armed === player.user_id;
+                    const isDragging = drag?.id === player.user_id;
+                    return (
+                      <div
+                        key={player.user_id}
+                        onPointerDown={(e) => handleBenchPointerDown(player.user_id, e)}
+                        onPointerMove={handleBenchPointerMove}
+                        onPointerUp={handleBenchPointerUp}
+                        style={{
+                          display: "flex", alignItems: "center", gap: 10, minHeight: 84,
+                          padding: "12px 14px", borderRadius: 14, cursor: recording ? "default" : "grab",
+                          background: isArmed ? "var(--accentSoft)" : "var(--chip)", color: "var(--text)",
+                          border: isArmed ? "2px solid var(--accent)" : "2px solid var(--line)",
+                          opacity: isDragging ? 0.4 : 1,
+                          touchAction: "none", userSelect: "none",
+                        }}
+                      >
+                        <span style={{ fontFamily: MONO, fontWeight: 800, fontSize: 28, color: "var(--muted)", minWidth: 36, textAlign: "center" }}>
+                          {player.jersey_number ?? "–"}
+                        </span>
+                        <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+                          <span style={{ fontSize: 14, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            {liveName(player.user.name)}
+                          </span>
+                          <span style={{ fontSize: 12, color: "var(--muted)" }}>
+                            {stats?.pts ?? 0} pts · {formatMinutes(stats?.secs_played)}
+                          </span>
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
           {bench.length === 0 && (
             <span style={{ fontSize: 12, color: "var(--muted)" }}>Sem suplentes disponíveis</span>
           )}
