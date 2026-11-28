@@ -157,6 +157,7 @@ export default function LiveGamePage() {
   const [periodMinutes, setPeriodMinutes] = useState<string>("8");
   const [startingFive, setStartingFive] = useState<string[]>([]);
   const [periodDialog, setPeriodDialog] = useState(false);
+  const [finishEarlyArmed, setFinishEarlyArmed] = useState(false);
   const [finishDialog, setFinishDialog] = useState(false);
 
   const [editingOpponent, setEditingOpponent] = useState(false);
@@ -612,7 +613,7 @@ export default function LiveGamePage() {
           else if (!v) router.push("/jogos"); // sem jogo iniciado, fechar = voltar aos jogos (UX-09)
         }}
       >
-        <DialogContent className="max-w-sm">
+        <DialogContent className="max-w-sm" portalContainer={containerRef.current}>
           <DialogHeader><DialogTitle>🏀 Start Game</DialogTitle></DialogHeader>
           <div className="space-y-4">
             {/* Opponent */}
@@ -781,7 +782,7 @@ export default function LiveGamePage() {
 
       {/* ── DIALOG: Próximo Período ──────────────────────── */}
       <Dialog open={periodDialog} onOpenChange={setPeriodDialog}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className="max-w-sm" portalContainer={containerRef.current}>
           <DialogHeader><DialogTitle>{atOrPastRegulation ? "Overtime" : "Close period and continue"}</DialogTitle></DialogHeader>
           <p className="text-sm text-muted-foreground">
             {atOrPastRegulation
@@ -805,8 +806,8 @@ export default function LiveGamePage() {
       </Dialog>
 
       {/* ── DIALOG: Terminar Jogo ────────────────────────── */}
-      <Dialog open={finishDialog} onOpenChange={setFinishDialog}>
-        <DialogContent className="max-w-sm">
+      <Dialog open={finishDialog} onOpenChange={(o) => { setFinishDialog(o); if (!o) setFinishEarlyArmed(false); }}>
+        <DialogContent className="max-w-sm" portalContainer={containerRef.current}>
           <DialogHeader><DialogTitle>Finish Game</DialogTitle></DialogHeader>
           <p className="text-sm text-muted-foreground">
             <ClubName /> <strong>{session?.home_score}</strong> –{" "}
@@ -820,19 +821,15 @@ export default function LiveGamePage() {
             </div>
           )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setFinishDialog(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => { setFinishDialog(false); setFinishEarlyArmed(false); }}>Cancel</Button>
             <Button variant="destructive" disabled={recording}
               onClick={async () => {
-                if (!atOrPastRegulation && session) {
-                  const confirmed = window.confirm(
-                    `The game is still in period ${session.current_period} of ${REGULATION_PERIODS}. Finish it early anyway?`
-                  );
-                  if (!confirmed) return;
-                }
+                // Finishing early needs a second, explicit click (a native confirm() is hidden in full screen)
+                if (!atOrPastRegulation && !finishEarlyArmed) { setFinishEarlyArmed(true); return; }
                 const ok = await finishGame();
-                if (ok) setFinishDialog(false);
+                if (ok) { setFinishDialog(false); setFinishEarlyArmed(false); }
               }}>
-              {atOrPastRegulation ? "🏁 Finish Game" : "🏁 Finish Early"}
+              {atOrPastRegulation ? "🏁 Finish Game" : finishEarlyArmed ? "Yes, finish the game now" : "🏁 Finish Early"}
             </Button>
           </DialogFooter>
         </DialogContent>

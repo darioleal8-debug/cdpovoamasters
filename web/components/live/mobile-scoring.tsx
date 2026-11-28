@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { LiveConfirm } from "@/components/live/live-confirm";
 import type { PlayEventType, PlayByPlay, GameSession } from "@/types/database";
 import type { PlayerWithUser } from "@/types/database";
 import { deriveStats, withSecondsPlayed, deriveTimeouts, BONUS_THRESHOLD, FOUL_OUT_LIMIT } from "@/lib/live/derive-stats";
@@ -221,13 +222,11 @@ export function MobileScoringScreen({ game, userId: _userId, clubName = "Home", 
     () => deriveTimeouts(plays, session?.current_period ?? 1),
     [plays, session?.current_period]
   );
+  const [pendingTimeout, setPendingTimeout] = useState<"home" | "away" | null>(null);
   function handleMobileTimeout(team: "home" | "away") {
     if (!callTimeout) return;
     const used = team === "home" ? homeTimeouts : awayTimeouts;
-    if (used >= timeoutsMax) {
-      const who = team === "home" ? clubName : "The opponent";
-      if (!window.confirm(`${who} has already used all ${timeoutsMax} timeouts for the ${timeoutsLabel}. Record another one anyway?`)) return;
-    }
+    if (used >= timeoutsMax) { setPendingTimeout(team); return; } // in-screen confirm (visible in full screen)
     void callTimeout(team);
     setDrawerOpen(false);
   }
@@ -274,6 +273,17 @@ export function MobileScoringScreen({ game, userId: _userId, clubName = "Home", 
       fontFamily: SANS, display: "flex", flexDirection: "column",
       userSelect: "none",
     } as React.CSSProperties}>
+      <LiveConfirm
+        open={pendingTimeout !== null}
+        title="Record another timeout?"
+        message={`${pendingTimeout === "home" ? clubName : "The opponent"} has already used all ${timeoutsMax} timeouts for the ${timeoutsLabel}.`}
+        confirmLabel="Record anyway"
+        onCancel={() => setPendingTimeout(null)}
+        onConfirm={() => {
+          const t = pendingTimeout; setPendingTimeout(null);
+          if (t && callTimeout) { void callTimeout(t); setDrawerOpen(false); }
+        }}
+      />
 
       {/* ── TOP STRIP (64px, always visible) ── */}
       <div style={{

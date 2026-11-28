@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { LiveConfirm } from "@/components/live/live-confirm";
 import { formatMinutes } from "@/lib/live/minutes";
 import type { GameSession, PlayByPlay, PlayEventType } from "@/types/database";
 import type { PlayerWithUser } from "@/types/database";
@@ -141,19 +142,24 @@ function Scoreboard1a({
   onTimeout?: (team: "home" | "away") => void; clubName?: string;
 }) {
   const running = session.clock_running;
+  const [pendingTimeout, setPendingTimeout] = useState<"home" | "away" | null>(null);
 
   function handleTimeout(team: "home" | "away") {
     if (!onTimeout) return;
     const used = team === "home" ? homeTimeouts : awayTimeouts;
-    if (used >= timeoutsMax) {
-      const who = team === "home" ? (clubName ?? "This team") : "The opponent";
-      const ok = window.confirm(`${who} has already used all ${timeoutsMax} timeouts for the ${timeoutsLabel}. Record another one anyway?`);
-      if (!ok) return;
-    }
+    if (used >= timeoutsMax) { setPendingTimeout(team); return; } // in-screen confirm (visible in full screen)
     onTimeout(team);
   }
   return (
     <div style={{ display: "flex", gap: 14 }}>
+      <LiveConfirm
+        open={pendingTimeout !== null}
+        title="Record another timeout?"
+        message={`${pendingTimeout === "home" ? (clubName ?? "This team") : "The opponent"} has already used all ${timeoutsMax} timeouts for the ${timeoutsLabel}.`}
+        confirmLabel="Record anyway"
+        onCancel={() => setPendingTimeout(null)}
+        onConfirm={() => { const t = pendingTimeout; setPendingTimeout(null); if (t && onTimeout) onTimeout(t); }}
+      />
       {/* Score panel */}
       <Panel style={{ flex: 1, display: "flex", flexDirection: "column", gap: 6 }}>
         <div style={{ display: "flex", alignItems: "flex-end", gap: 20 }}>

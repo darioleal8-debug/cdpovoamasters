@@ -27,9 +27,15 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => (
-  <DialogPortal>
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
+    /**
+     * Where to render the dialog. Defaults to <body>. Pass the full-screen element when the dialog
+     * is opened from an element in full screen — anything portalled to <body> is invisible there.
+     */
+    portalContainer?: HTMLElement | null;
+  }
+>(({ className, children, portalContainer, ...props }, ref) => (
+  <DialogPortal container={portalContainer ?? undefined}>
     <DialogOverlay />
     <DialogPrimitive.Content
       ref={ref}
