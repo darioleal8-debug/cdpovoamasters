@@ -47,6 +47,9 @@ const POINTS_MAP: Partial<Record<PlayEventType, number>> = {
   "2pt_made": 2, "3pt_made": 3, "ft_made": 1,
 };
 
+/** Fouls always stop play — the clock is stopped automatically whenever one of these is recorded. */
+const FOUL_EVENTS: PlayEventType[] = ["foul_committed", "foul_drawn", "foul_def", "foul_of", "foul_tec", "foul_anti"];
+
 // ─── Hook ────────────────────────────────────────────────────────────────────
 
 export interface UseLiveGameOptions {
@@ -665,6 +668,7 @@ export function useLiveGame(
     if (locked()) return false;
     if (!session) return false;
     if (recording) return busy();
+    if (FOUL_EVENTS.includes(input.event_type)) await stopClock(); // a foul always stops play
     const secs = input.clock_secs ?? Math.round(clockSecs);
     const sig = `${input.event_type}|${input.player_id ?? ""}|${input.secondary_player_id ?? ""}|${input.shot_x ?? ""}|${input.shot_y ?? ""}|${input.description ?? ""}`;
     setRecording(true);
@@ -790,6 +794,7 @@ export function useLiveGame(
     if (locked()) return;
     if (!session) return;
     if (recording) { busy(); return; }
+    await stopClock(); // a foul always stops play
     setRecording(true);
     try {
       const foulDesc = type === "foul_def" ? "Defensive foul" : type === "foul_of" ? "Offensive foul" : type === "foul_tec" ? "Technical foul" : "Unsportsmanlike foul";
@@ -877,6 +882,7 @@ export function useLiveGame(
     if (locked()) return;
     if (!session) return;
     if (recording) { busy(); return; }
+    await stopClock(); // a substitution always stops play
     setRecording(true);
     try {
       const pIn = roster.find((p) => p.user_id === inId);
@@ -974,6 +980,8 @@ export function useLiveGame(
     const goingOff = onCourtIds.filter((id) => !newIds.includes(id));
     const comingOn  = newIds.filter((id) => !onCourtIds.includes(id));
 
+    if (goingOff.length > 0 || comingOn.length > 0) await stopClock(); // a substitution always stops play
+
     if (goingOff.length > 0) {
       await supabase.from("player_court_stints")
         .update({
@@ -1020,6 +1028,7 @@ export function useLiveGame(
   async function callTimeout(team: "home" | "away"): Promise<void> {
     if (locked()) return;
     if (!session || recording) return;
+    await stopClock(); // a timeout always stops play
     setRecording(true);
     try {
       const { error } = await supabase.rpc("record_play", {
