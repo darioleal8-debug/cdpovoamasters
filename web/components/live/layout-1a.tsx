@@ -10,6 +10,7 @@ import { MONO, SANS } from "./tokens";
 import { PeriodBar } from "@/components/live/period-bar";
 import { liveName } from "@/lib/live/player-name";
 import { clockButtonColors } from "@/lib/live/clock-button";
+import { SubstitutionOverlay } from "@/components/live/substitution-overlay";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -117,7 +118,7 @@ function Panel({ children, style }: { children: React.ReactNode; style?: React.C
   return (
     <div style={{
       background: "var(--panel)", border: "1px solid var(--line)",
-      borderRadius: 16, padding: "12px 18px", ...style,
+      borderRadius: 16, padding: "10px 16px", ...style,
     }}>
       {children}
     </div>
@@ -139,22 +140,22 @@ function Scoreboard1a({
   return (
     <div style={{ display: "flex", gap: 14 }}>
       {/* Score panel */}
-      <Panel style={{ flex: 1, display: "flex", flexDirection: "column", gap: 8 }}>
-        <div style={{ display: "flex", alignItems: "flex-end", gap: 24 }}>
+      <Panel style={{ flex: 1, display: "flex", flexDirection: "column", gap: 6 }}>
+        <div style={{ display: "flex", alignItems: "flex-end", gap: 20 }}>
           <div style={{ display: "flex", flexDirection: "column" }}>
             <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase", fontFamily: SANS }}>
               {clubName ?? "HOME"}
             </span>
-            <span style={{ fontFamily: MONO, fontSize: 48, fontWeight: 700, lineHeight: 1, color: "var(--text)" }}>
+            <span style={{ fontFamily: MONO, fontSize: 38, fontWeight: 700, lineHeight: 1, color: "var(--text)" }}>
               {session.home_score}
             </span>
           </div>
-          <span style={{ fontFamily: MONO, fontSize: 28, fontWeight: 700, color: "var(--muted)", paddingBottom: 6 }}>:</span>
+          <span style={{ fontFamily: MONO, fontSize: 22, fontWeight: 700, color: "var(--muted)", paddingBottom: 4 }}>:</span>
           <div style={{ display: "flex", flexDirection: "column" }}>
             <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase", fontFamily: SANS }}>
               PTS (OPP.)
             </span>
-            <span style={{ fontFamily: MONO, fontSize: 48, fontWeight: 700, lineHeight: 1, color: "var(--text)" }}>
+            <span style={{ fontFamily: MONO, fontSize: 38, fontWeight: 700, lineHeight: 1, color: "var(--text)" }}>
               {session.away_score}
             </span>
           </div>
@@ -170,7 +171,7 @@ function Scoreboard1a({
       </Panel>
 
       {/* Clock panel */}
-      <Panel style={{ minWidth: 320, display: "flex", flexDirection: "column", gap: 10 }}>
+      <Panel style={{ minWidth: 300, display: "flex", flexDirection: "column", gap: 8 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase", fontFamily: SANS }}>
             PERIOD {session.current_period}
@@ -183,15 +184,15 @@ function Scoreboard1a({
             ● LIVE
           </span>
         </div>
-        <span style={{ fontFamily: MONO, fontSize: 40, fontWeight: 700, lineHeight: 1, color: "var(--text)" }}>
+        <span style={{ fontFamily: MONO, fontSize: 32, fontWeight: 700, lineHeight: 1, color: "var(--text)" }}>
           {formatClock(clockSecs)}
         </span>
         <div style={{ display: "flex", gap: 8 }}>
           <button
             onClick={running ? onStopClock : onStartClock}
             style={{
-              flex: 1, height: 64, minWidth: 140, borderRadius: 12, border: "none", cursor: "pointer",
-              fontFamily: SANS, fontSize: 22, fontWeight: 800,
+              flex: 1, height: 52, minWidth: 130, borderRadius: 12, border: "none", cursor: "pointer",
+              fontFamily: SANS, fontSize: 18, fontWeight: 800,
               ...clockButtonColors(running),
             }}
           >
@@ -213,7 +214,7 @@ function Scoreboard1a({
                 key={team}
                 onClick={() => onTimeout(team)}
                 style={{
-                  flex: 1, height: 38, borderRadius: 10, cursor: "pointer",
+                  flex: 1, height: 34, borderRadius: 10, cursor: "pointer",
                   fontFamily: SANS, fontSize: 12, fontWeight: 700,
                   background: "var(--chip)", border: "1px solid var(--line)", color: "var(--text)",
                 }}
@@ -241,7 +242,7 @@ function OpponentBar({
   onRecordOpponentReb: (type: "reb_off"|"reb_def") => void;
 }) {
   const btnBase: React.CSSProperties = {
-    fontFamily: SANS, fontWeight: 800, fontSize: 13, height: 46, borderRadius: 10,
+    fontFamily: SANS, fontWeight: 800, fontSize: 12, height: 38, borderRadius: 10,
     border: "1px solid var(--line)", cursor: "pointer", transition: "opacity 0.1s",
     background: "var(--chip)", color: "var(--text)",
   };
@@ -333,7 +334,7 @@ function ActionPanel({
 }) {
   const btnStyle = (style: "accent" | "neutral" | "danger"): React.CSSProperties => ({
     display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
-    gap: 2, height: 56, borderRadius: 10, border: "1px solid",
+    gap: 2, height: "100%", minHeight: 44, borderRadius: 10, border: "1px solid",
     cursor: player ? "pointer" : "default", fontFamily: SANS,
     opacity: player ? 1 : 0.35, transition: "opacity 0.1s",
     ...(style === "accent" ? {
@@ -347,19 +348,19 @@ function ActionPanel({
 
   return (
     <div style={{
-      width: 330, flexShrink: 0,
+      width: 300, flexShrink: 0, height: "100%",
       background: "var(--panel)", border: "1px solid var(--line)",
-      borderRadius: 16, padding: 14,
-      display: "flex", flexDirection: "column", gap: 8,
+      borderRadius: 16, padding: 12,
+      display: "flex", flexDirection: "column", gap: 8, minHeight: 0,
     }}>
       {/* Header */}
       {player ? (
-        <div style={{ fontFamily: SANS, fontSize: 13, fontWeight: 700, color: "var(--text)", marginBottom: 4 }}>
+        <div style={{ fontFamily: SANS, fontSize: 13, fontWeight: 700, color: "var(--text)", flexShrink: 0 }}>
           <span style={{ fontFamily: MONO, color: "var(--muted)" }}>#{player.jersey_number}</span>
           {" "}{player.user.name}
         </div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 4 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 4, flexShrink: 0 }}>
           <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text)", fontFamily: SANS }}>
             — No player selected
           </span>
@@ -369,8 +370,8 @@ function ActionPanel({
         </div>
       )}
 
-      {/* 2-column grid of action buttons */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+      {/* 2-column grid of action buttons, filling the remaining height */}
+      <div style={{ flex: 1, minHeight: 0, display: "grid", gridTemplateColumns: "1fr 1fr", gridAutoRows: "1fr", gap: 6 }}>
         {ACTIONS.map((a) => (
           <button
             key={a.event}
@@ -387,79 +388,11 @@ function ActionPanel({
   );
 }
 
-// ── Play Log ───────────────────────────────────────────────────────────────────
-
-function PlayLog({
-  plays, roster, recording, onUndoPlay,
-}: {
-  plays: PlayByPlay[];
-  roster: PlayerWithUser[];
-  recording: boolean;
-  onUndoPlay: (id: string) => void;
-}) {
-  const visible = plays.slice(0, 4);
-  const UNUNDOABLE: string[] = []; // every action can be undone
-
-  return (
-    <div style={{
-      background: "var(--panel)", border: "1px solid var(--line)",
-      borderRadius: 16, padding: "10px 18px",
-    }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-        <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase", fontFamily: SANS }}>
-          LOGGED · {plays.length} plays
-        </span>
-        <span style={{ fontSize: 11, color: "var(--muted)", fontFamily: SANS }}>
-          Tap × to undo any play
-        </span>
-      </div>
-      {visible.length === 0 && (
-        <span style={{ fontSize: 12, color: "var(--muted)", fontFamily: SANS }}>No plays yet</span>
-      )}
-      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-        {visible.map((p) => {
-          const player = roster.find((r) => r.user_id === p.player_id);
-          const label = EVENT_LABELS[p.event_type] ?? p.event_type;
-          const undoable = !UNUNDOABLE.includes(p.event_type);
-          return (
-            <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <span style={{ fontFamily: MONO, fontSize: 12, color: "var(--muted)", minWidth: 50 }}>
-                {p.game_clock || "—"}
-              </span>
-              <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text)", flex: 1, fontFamily: SANS }}>
-                {!p.is_home_team && <span style={{ color: "var(--muted)" }}>Opponent · </span>}
-                {player && <span>#{player.jersey_number} {liveName(player.user.name)} · </span>}
-                {label}
-              </span>
-              <span style={{ fontFamily: MONO, fontSize: 11, color: "var(--muted)", minWidth: 60, textAlign: "right" }}>
-                {p.home_score_after}–{p.away_score_after}
-              </span>
-              {undoable ? (
-                <button
-                  disabled={recording}
-                  onClick={() => onUndoPlay(String(p.id))}
-                  style={{
-                    width: 34, height: 34, borderRadius: 9,
-                    border: "1px solid var(--danger)", background: "var(--dangerSoft)",
-                    color: "var(--danger)", cursor: "pointer", fontSize: 16, fontWeight: 700,
-                    display: "flex", alignItems: "center", justifyContent: "center",
-                    flexShrink: 0,
-                  }}
-                >
-                  ×
-                </button>
-              ) : (
-                <span style={{ width: 34, flexShrink: 0 }} />
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
 // ── Main Layout 1a ────────────────────────────────────────────────────────────
+// Note: the always-on play log panel was removed from the default view — it duplicated
+// the "↶ History / Undo" overlay (page.tsx / LivePrefsBar), which shows the full list,
+// filter by period and undo. Removing it was one of the height savings needed to fit the
+// whole scorer in one screen on a tablet, without scrolling, in full screen mode.
 
 export function Layout1a({
   session, roster, onCourt, bench, plays, derivedStats, clockSecs, recording,
@@ -468,29 +401,12 @@ export function Layout1a({
   onStartClock, onStopClock, onNextPeriod, onFinish, onSubstitute, onSetLineup, onUndoPlay, onTimeout, clubName,
 }: Layout1aProps) {
   const [selectedPlayer, setSelectedPlayer] = useState<PlayerWithUser | null>(null);
-  const [pendingIn, setPendingIn] = useState<string | null>(null);
+  const [subOverlayOpen, setSubOverlayOpen] = useState(false);
 
   function getStats(pid: string) { return derivedStats.get(pid); }
 
-  async function handleCourtTap(player: PlayerWithUser) {
-    if (pendingIn) {
-      // Execute substitution: pendingIn comes in, this player goes out
-      await onSubstitute(pendingIn, player.user_id);
-      setPendingIn(null);
-      setSelectedPlayer(null);
-    } else {
-      setSelectedPlayer((prev) => prev?.user_id === player.user_id ? null : player);
-    }
-  }
-
-  async function handleBenchTap(player: PlayerWithUser) {
-    if (onCourt.length < 5) {
-      // Direct entry: add to lineup
-      await onSetLineup([...onCourt.map((p) => p.user_id), player.user_id]);
-    } else {
-      setPendingIn((prev) => prev === player.user_id ? null : player.user_id);
-    }
-    setSelectedPlayer(null);
+  function handleCourtTap(player: PlayerWithUser) {
+    setSelectedPlayer((prev) => prev?.user_id === player.user_id ? null : player);
   }
 
   async function handleAction(event: PlayEventType) {
@@ -502,129 +418,104 @@ export function Layout1a({
 
   const playerCardStyle = (p: PlayerWithUser): React.CSSProperties => {
     const isSelected = selectedPlayer?.user_id === p.user_id;
-    const isSubTarget = !!pendingIn && onCourt.some((c) => c.user_id === p.user_id);
     return {
-      display: "flex", flexDirection: "column", gap: 8,
-      padding: "12px 14px", borderRadius: 14, minHeight: 104, width: "100%",
-      textAlign: "left", cursor: "pointer", transition: "all 0.12s",
+      display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 6,
+      padding: "10px 12px", borderRadius: 14, height: "100%", minHeight: 72, width: "100%",
+      textAlign: "left", cursor: "pointer", transition: "all 0.12s", overflow: "hidden",
       background: isSelected ? "var(--accentSoft)" : "var(--panel)",
-      border: isSelected
-        ? "2px solid var(--accent)"
-        : isSubTarget
-        ? "2px dashed var(--accent)"
-        : "2px solid var(--line)",
+      border: isSelected ? "2px solid var(--accent)" : "2px solid var(--line)",
       boxShadow: isSelected ? "0 0 0 3px oklch(0.5 0.14 150 / 0.2)" : undefined,
     };
   };
 
   return (
-    <div style={{ padding: 14, display: "flex", flexDirection: "column", gap: 14, fontFamily: SANS }}>
+    <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 10, fontFamily: SANS, flex: 1, minHeight: 0, overflow: "hidden" }}>
 
       {/* Scoreboard */}
-      <Scoreboard1a
-        session={session} clockSecs={clockSecs} homeFouls={homeFouls}
-        awayFouls={awayFouls} awayRebOff={awayRebOff} awayRebDef={awayRebDef}
-        onStartClock={onStartClock} onStopClock={onStopClock} onNextPeriod={onNextPeriod} onFinish={onFinish}
-        onTimeout={onTimeout} clubName={clubName}
-      />
+      <div style={{ flexShrink: 0 }}>
+        <Scoreboard1a
+          session={session} clockSecs={clockSecs} homeFouls={homeFouls}
+          awayFouls={awayFouls} awayRebOff={awayRebOff} awayRebDef={awayRebDef}
+          onStartClock={onStartClock} onStopClock={onStopClock} onNextPeriod={onNextPeriod} onFinish={onFinish}
+          onTimeout={onTimeout} clubName={clubName}
+        />
+      </div>
 
       {/* Opponent bar */}
-      <OpponentBar
-        session={session} awayFouls={awayFouls} awayRebOff={awayRebOff} awayRebDef={awayRebDef}
-        recording={recording}
-        onRecordOpponentPoints={onRecordOpponentPoints}
-        onRecordOpponentMiss={onRecordOpponentMiss}
-        onRecordOpponentFoul={onRecordOpponentFoul}
-        onRecordOpponentReb={onRecordOpponentReb}
-      />
+      <div style={{ flexShrink: 0 }}>
+        <OpponentBar
+          session={session} awayFouls={awayFouls} awayRebOff={awayRebOff} awayRebDef={awayRebDef}
+          recording={recording}
+          onRecordOpponentPoints={onRecordOpponentPoints}
+          onRecordOpponentMiss={onRecordOpponentMiss}
+          onRecordOpponentFoul={onRecordOpponentFoul}
+          onRecordOpponentReb={onRecordOpponentReb}
+        />
+      </div>
 
-      {/* EM CAMPO section */}
-      <div>
+      {/* ON COURT section — fills whatever height remains, no scrolling */}
+      <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
         <SectionLabel
-          right={pendingIn
-            ? "Tap a player on court to substitute"
-            : "1 · tap the player → 2 · tap the action"}
+          right={
+            <button
+              onClick={() => setSubOverlayOpen(true)}
+              style={{
+                fontFamily: SANS, fontSize: 12, fontWeight: 700, cursor: "pointer",
+                padding: "6px 14px", borderRadius: 999,
+                background: "var(--chip)", border: "1px solid var(--line)", color: "var(--text)",
+              }}
+            >
+              🔁 Substituições ({bench.length})
+            </button>
+          }
         >
-          ON COURT · {onCourt.length}/5
+          ON COURT · {onCourt.length}/5 · tap a player, then an action
         </SectionLabel>
 
-        <div style={{ display: "flex", gap: 14, alignItems: "flex-start" }}>
-          {/* Player cards + bench */}
-          <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 14 }}>
-            {/* Court players grid */}
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-              {onCourt.map((player) => {
-                const stats = getStats(player.user_id);
-                const fouls = stats?.fouls_total ?? 0;
-                const pts = stats?.pts ?? 0;
-                const reb = (stats?.reb_off ?? 0) + (stats?.reb_def ?? 0);
-                const ast = stats?.ast ?? 0;
-                return (
-                  <button key={player.user_id} onClick={() => handleCourtTap(player)}
-                    style={playerCardStyle(player)}>
-                    <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-                      <span style={{ fontFamily: MONO, fontSize: 22, fontWeight: 700, color: "var(--muted)" }}>
-                        #{player.jersey_number ?? "–"}
-                      </span>
-                      <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text)" }}>
-                        {player.user.name}
-                      </span>
-                    </div>
-                    <div style={{ display: "flex", gap: 16 }}>
-                      {[["MIN", formatMinutes(stats?.secs_played)], ["PTS", pts], ["REB", reb], ["AST", ast], ["PF", fouls]].map(([lbl, val]) => (
-                        <div key={lbl as string} style={{ display: "flex", flexDirection: "column", gap: 1 }}>
-                          <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)" }}>{lbl}</span>
-                          <span style={{ fontFamily: MONO, fontSize: 16, fontWeight: 700, color: "var(--text)" }}>{val}</span>
-                        </div>
-                      ))}
-                    </div>
-                    <div style={{ display: "flex", gap: 4 }}>
-                      {[1,2,3,4,5].map((i) => (
-                        <span key={i} style={{
-                          width: 8, height: 8, borderRadius: "50%", display: "inline-block",
-                          background: i <= fouls
-                            ? (fouls >= 4 ? "var(--danger)" : "var(--accent)")
-                            : "var(--dim)",
-                        }} />
-                      ))}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Bench */}
-            {bench.length > 0 && (
-              <div>
-                <SectionLabel right="Tap a bench player to bring them in">
-                  BENCH · SUBSTITUTIONS
-                </SectionLabel>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                  {bench.map((player) => {
-                    const stats = getStats(player.user_id);
-                    const isPendingIn = pendingIn === player.user_id;
-                    return (
-                      <button
-                        key={player.user_id}
-                        onClick={() => handleBenchTap(player)}
-                        style={{
-                          fontFamily: SANS, fontSize: 13, fontWeight: 600,
-                          padding: "8px 16px", borderRadius: 999, cursor: "pointer",
-                          background: "var(--chip)", color: "var(--text)",
-                          border: isPendingIn
-                            ? "2px solid var(--accent)"
-                            : "1px solid var(--line)",
-                          transition: "all 0.1s",
-                        }}
-                      >
-                        #{player.jersey_number} {liveName(player.user.name)}{" "}
-                        {stats?.pts ?? 0} pts · {stats?.fouls_total ?? 0} F · {formatMinutes(stats?.secs_played)} ↑
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+        <div style={{ flex: 1, minHeight: 0, display: "flex", gap: 14, alignItems: "stretch" }}>
+          {/* Court players grid — rows share the available height equally */}
+          <div style={{ flex: 1, minWidth: 0, display: "grid", gridTemplateColumns: "1fr 1fr", gridAutoRows: "1fr", gap: 8 }}>
+            {onCourt.map((player) => {
+              const stats = getStats(player.user_id);
+              const fouls = stats?.fouls_total ?? 0;
+              const pts = stats?.pts ?? 0;
+              const reb = (stats?.reb_off ?? 0) + (stats?.reb_def ?? 0);
+              const ast = stats?.ast ?? 0;
+              return (
+                <button key={player.user_id} onClick={() => handleCourtTap(player)}
+                  style={playerCardStyle(player)}>
+                  <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+                    <span style={{ fontFamily: MONO, fontSize: 18, fontWeight: 700, color: "var(--muted)" }}>
+                      #{player.jersey_number ?? "–"}
+                    </span>
+                    <span style={{ fontSize: 14, fontWeight: 700, color: "var(--text)" }}>
+                      {player.user.name}
+                    </span>
+                    {fouls >= 5 && (
+                      <span style={{ marginLeft: "auto", fontSize: 10, fontWeight: 800, color: "var(--danger)" }}>⚠ OUT</span>
+                    )}
+                  </div>
+                  <div style={{ display: "flex", gap: 14 }}>
+                    {[["MIN", formatMinutes(stats?.secs_played)], ["PTS", pts], ["REB", reb], ["AST", ast], ["PF", fouls]].map(([lbl, val]) => (
+                      <div key={lbl as string} style={{ display: "flex", flexDirection: "column", gap: 1 }}>
+                        <span style={{ fontSize: 9, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)" }}>{lbl}</span>
+                        <span style={{ fontFamily: MONO, fontSize: 14, fontWeight: 700, color: "var(--text)" }}>{val}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div style={{ display: "flex", gap: 4 }}>
+                    {[1,2,3,4,5].map((i) => (
+                      <span key={i} style={{
+                        width: 7, height: 7, borderRadius: "50%", display: "inline-block",
+                        background: i <= fouls
+                          ? (fouls >= 4 ? "var(--danger)" : "var(--accent)")
+                          : "var(--dim)",
+                      }} />
+                    ))}
+                  </div>
+                </button>
+              );
+            })}
           </div>
 
           {/* Action panel */}
@@ -636,8 +527,17 @@ export function Layout1a({
         </div>
       </div>
 
-      {/* Play log */}
-      <PlayLog plays={plays} roster={roster} recording={recording} onUndoPlay={onUndoPlay} />
+      {subOverlayOpen && (
+        <SubstitutionOverlay
+          onCourt={onCourt}
+          bench={bench}
+          derivedStats={derivedStats}
+          recording={recording}
+          onSubstitute={onSubstitute}
+          onSetLineup={onSetLineup}
+          onClose={() => setSubOverlayOpen(false)}
+        />
+      )}
     </div>
   );
 }
