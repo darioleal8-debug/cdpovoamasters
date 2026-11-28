@@ -109,7 +109,7 @@ export function useLiveGame(
     // Step 2: fetch players rows (name, jersey number, optional user_id)
     const { data: playersData } = await supabase
       .from("players")
-      .select("id, number, user_id") // players.name foi removida (041); o nome vem de users (STA-01)
+      .select("id, number, user_id, position") // players.name foi removida (041); o nome vem de users (STA-01)
       .in("id", playerIds)
       .order("number", { ascending: true });
 
@@ -145,7 +145,7 @@ export function useLiveGame(
         user_id: uid,
         season_id: sid,
         jersey_number: profileEntry?.jersey_number ?? (p.number as number | null) ?? null,
-        position: null,
+        position: (p.position as PlayerWithUser["position"]) ?? null,
         height_cm: null,
         age: null,
         user: {

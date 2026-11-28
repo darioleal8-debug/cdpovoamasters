@@ -36,9 +36,46 @@ const COURT_RATIO = COURT_VIEW_W / COURT_VIEW_H;
 
 type Slots = (string | null)[];
 
+/**
+ * Natural positions → slot indexes (0 = position 1 … 4 = position 5).
+ * base → 1; extremo → 2/3; poste → 4/5. `primary` are the slots a player naturally fits;
+ * `fallback` is the order used when those are taken (nearest positions first).
+ */
+const NATURAL: Record<string, { primary: number[]; fallback: number[] }> = {
+  base: { primary: [0], fallback: [0, 1, 2, 3, 4] },
+  extremo: { primary: [1, 2], fallback: [1, 2, 0, 3, 4] },
+  poste: { primary: [3, 4], fallback: [4, 3, 2, 1, 0] },
+};
+const NO_POSITION = { primary: [] as number[], fallback: [0, 1, 2, 3, 4] };
+
+function naturalOf(p: PlayerWithUser) {
+  return (p.position && NATURAL[p.position]) || NO_POSITION;
+}
+
+/** First free slot for a player, honouring their natural position first. */
+function pickSlot(p: PlayerWithUser, slots: Slots): number {
+  const nat = naturalOf(p);
+  for (const i of nat.primary) if (slots[i] === null) return i;
+  for (const i of nat.fallback) if (slots[i] === null) return i;
+  return -1;
+}
+
+/** Spreads the players over positions 1–5 by natural position (base, extremo, poste). */
 function initialSlots(onCourt: PlayerWithUser[]): Slots {
   const slots: Slots = [null, null, null, null, null];
-  onCourt.slice(0, 5).forEach((p, i) => { slots[i] = p.user_id; });
+  const players = onCourt.slice(0, 5);
+  // Pass 1: players with a known position take a slot that naturally fits them.
+  const rest: PlayerWithUser[] = [];
+  for (const p of players) {
+    const idx = naturalOf(p).primary.find((i) => slots[i] === null);
+    if (idx === undefined) rest.push(p); else slots[idx] = p.user_id;
+  }
+  // Pass 2: everyone else goes to the nearest free slot (players without a position last).
+  rest.sort((a, b) => Number(!a.position) - Number(!b.position));
+  for (const p of rest) {
+    const idx = pickSlot(p, slots);
+    if (idx !== -1) slots[idx] = p.user_id;
+  }
   return slots;
 }
 
@@ -103,7 +140,7 @@ export function SubstitutionOverlay({ onCourt, bench, derivedStats, recording, o
       for (const p of onCourt) {
         if (placed.has(p.user_id)) continue;
         const want = pendingPos.current.get(p.user_id);
-        const idx = want !== undefined && next[want] === null ? want : next.indexOf(null);
+        const idx = want !== undefined && next[want] === null ? want : pickSlot(p, next);
         if (idx === -1) continue;
         next[idx] = p.user_id;
         placed.add(p.user_id);
@@ -128,7 +165,7 @@ export function SubstitutionOverlay({ onCourt, bench, derivedStats, recording, o
 
   /** Bench player goes onto position `pos`: substitutes whoever is there, or fills an empty position. */
   function placeBenchPlayer(inId: string, pos: number) {
-    if (recording) return;
+    if (recording || pos < 0) return;
     const occupant = slots[pos];
     pendingPos.current.set(inId, pos);
     if (occupant) {
@@ -168,9 +205,10 @@ export function SubstitutionOverlay({ onCourt, bench, derivedStats, recording, o
       const pos = hitPosition(e.clientX, e.clientY);
       if (pos !== null) placeBenchPlayer(cand.id, pos);
     } else {
-      // Plain tap: add straight onto the first free position, or arm this bench player.
+      // Plain tap: add straight onto the free position that suits them best, or arm this bench player.
       if (onCourt.length < 5) {
-        placeBenchPlayer(cand.id, slots.indexOf(null));
+        const benchPlayer = bench.find((p) => p.user_id === cand.id);
+        placeBenchPlayer(cand.id, benchPlayer ? pickSlot(benchPlayer, slots) : slots.indexOf(null));
       } else {
         setArmed((prev) => (prev === cand.id ? null : cand.id));
       }
