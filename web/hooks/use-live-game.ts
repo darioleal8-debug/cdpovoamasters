@@ -1,5 +1,6 @@
 "use client";
 
+import { countActions, distributeMissingSecs, REGULATION_PERIODS, type PlayForCount } from "@/lib/live/distribute-minutes";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { toast as baseToast } from "@/components/ui/toaster";
@@ -1176,6 +1177,72 @@ export function useLiveGame(
     }
   }
 
+  /**
+   * Quando o relógio não foi usado (ou só em parte), os stints não somam o tempo real dos períodos.
+   * Reparte o tempo em falta pelos jogadores que participaram, ponderado pelas ações de jogo, e
+   * grava-o como stints fechados (entry = segundos atribuídos, exit = 0, sem alteração de pontos),
+   * que o resto da app já soma. É idempotente: o tempo medido inclui o que já foi atribuído.
+   * `periods` com número ≤ período atual usam os participantes desse período; os seguintes
+   * (períodos nunca registados) usam todos os jogadores ativos no jogo, pesados pelas ações do jogo.
+   */
+  async function fillMissingMinutes(periods: number[]): Promise<void> {
+    if (!session || periods.length === 0) return;
+    try {
+      const duration = session.period_duration_secs ?? DEFAULT_PERIOD_SECS;
+      const [{ data: stintRows }, { data: playRows }] = await Promise.all([
+        supabase.from("player_court_stints")
+          .select("player_id, period, entry_clock_secs, exit_clock_secs")
+          .eq("game_session_id", session.id),
+        supabase.from("play_by_play")
+          .select("period, event_type, player_id, secondary_player_id, is_home_team")
+          .eq("game_session_id", session.id)
+          .is("deleted_at", null),
+      ]);
+      const allStints = (stintRows ?? []) as { player_id: string; period: number; entry_clock_secs: number | null; exit_clock_secs: number | null }[];
+      const plays = (playRows ?? []) as unknown as PlayForCount[];
+      const gameActions = countActions(plays);
+      const gamePlayers = new Set<string>([...allStints.map((r) => r.player_id), ...gameActions.keys()]);
+
+      const rows: Record<string, unknown>[] = [];
+      for (const q of periods) {
+        const recorded = q <= session.current_period;
+        const stintsQ = allStints.filter((r) => r.period === q && r.entry_clock_secs != null && r.exit_clock_secs != null);
+        const tracked = new Map<string, number>();
+        for (const r of stintsQ) {
+          tracked.set(r.player_id, (tracked.get(r.player_id) ?? 0) + Math.max(0, (r.entry_clock_secs as number) - (r.exit_clock_secs as number)));
+        }
+        const actionsQ = recorded ? countActions(plays, q) : gameActions;
+        const ids = recorded
+          ? new Set<string>([...allStints.filter((r) => r.period === q).map((r) => r.player_id), ...countActions(plays, q).keys()])
+          : gamePlayers;
+        const extra = distributeMissingSecs({
+          durationSecs: duration,
+          participants: [...ids].map((id) => ({ id, trackedSecs: tracked.get(id) ?? 0, actions: actionsQ.get(id) ?? 0 })),
+        });
+        for (const [pid, secs] of extra) {
+          if (secs <= 0) continue;
+          rows.push({
+            game_session_id: session.id,
+            player_id: pid,
+            period: q,
+            entry_clock_secs: secs,
+            exit_clock_secs: 0,
+            entry_home_score: session.home_score,
+            entry_away_score: session.away_score,
+            exit_home_score: session.home_score,
+            exit_away_score: session.away_score,
+          });
+        }
+      }
+      if (rows.length > 0) {
+        const { error } = await supabase.from("player_court_stints").insert(rows);
+        if (error) console.error("[live] could not distribute minutes", error.message);
+      }
+    } catch (e) {
+      console.error("[live] could not distribute minutes", e);
+    }
+  }
+
   async function nextPeriod(): Promise<void> {
     if (locked()) return;
     if (!session) return;
@@ -1206,6 +1273,9 @@ export function useLiveGame(
       .update({ exit_clock_secs: Math.round(clockSecs), exit_home_score: session.home_score, exit_away_score: session.away_score })
       .eq("game_session_id", session.id)
       .is("exit_clock_secs", null);
+
+    // Tempo de jogo não registado neste período → distribuído pelos participantes, ponderado pelas ações
+    await fillMissingMinutes([session.current_period]);
 
     await supabase.from("game_sessions").update({
       current_period: nextP,
@@ -1253,6 +1323,12 @@ export function useLiveGame(
       .update({ exit_clock_secs: Math.round(clockSecs), exit_home_score: session.home_score, exit_away_score: session.away_score })
       .eq("game_session_id", session.id)
       .is("exit_clock_secs", null);
+
+    // Período em curso (relógio por esgotar) e períodos nunca registados: tempo repartido pelos
+    // jogadores ativos, ponderado pelas ações
+    await fillMissingMinutes(
+      Array.from({ length: Math.max(0, REGULATION_PERIODS - session.current_period + 1) }, (_, k) => session.current_period + k)
+    );
 
     // Update seconds_played for each player from stints
     const { data: stints } = await supabase
