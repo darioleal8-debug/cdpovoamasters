@@ -494,11 +494,11 @@ export default function LiveGamePage() {
 
       {/* ── Live layouts (desktop / tablet, ou mobile sem fullscreen) ─ */}
       {(!isMobileScoring && !needsRotate) && isLive && layoutProps && (
-        <>
+        <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
           {prefs.layout === "a" && <Layout1a {...layoutProps} />}
           {prefs.layout === "b" && <Layout1b {...layoutProps} />}
           {prefs.layout === "c" && <Layout1c {...layoutProps} />}
-        </>
+        </div>
       )}
 
       {/* ── Finished view ──────────────────────────────────── */}
