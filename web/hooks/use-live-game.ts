@@ -604,6 +604,15 @@ export function useLiveGame(
     if (!session) return false;
     if (recording) return busy();
     if (isShotEvent(input.event_type) && input.player_id) {
+      if (shotKindOf(input.event_type) === "ft") {
+        // Free throws are always taken from the same spot — no need to ask where it was shot from.
+        return recordPlayNow({
+          ...input,
+          shot_x: FREE_THROW_POINT.x,
+          shot_y: FREE_THROW_POINT.y,
+          shot_zone: "free_throw",
+        });
+      }
       setPendingShot({
         event_type: input.event_type, player_id: input.player_id,
         clock_secs: Math.round(clockSecs), game_clock: formatClock(clockSecs),
