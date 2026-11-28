@@ -55,6 +55,8 @@ export function SubstitutionOverlay({ onCourt, bench, derivedStats, recording, o
   const [slots, setSlots] = useState<Slots>(() => initialSlots(onCourt));
   const [drag, setDrag] = useState<{ id: string; x: number; y: number } | null>(null);
   const [courtSize, setCourtSize] = useState<{ w: number; h: number } | null>(null);
+  const [hoverPos, setHoverPos] = useState<number | null>(null);
+  const [wide, setWide] = useState(true);
   const dragCandidate = useRef<{ id: string; startX: number; startY: number; dragging: boolean } | null>(null);
   const slotRefs = useRef<(HTMLDivElement | null)[]>([null, null, null, null, null]);
   const areaRef = useRef<HTMLDivElement>(null);
@@ -66,6 +68,14 @@ export function SubstitutionOverlay({ onCourt, bench, derivedStats, recording, o
     document.addEventListener("keydown", onKey, true);
     return () => document.removeEventListener("keydown", onKey, true);
   }, [onClose]);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 720px)");
+    const update = () => setWide(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
 
   // Fit the half court (fixed aspect ratio) inside the available area.
   useLayoutEffect(() => {
@@ -80,7 +90,7 @@ export function SubstitutionOverlay({ onCourt, bench, derivedStats, recording, o
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [wide]);
 
   // Keep positions in sync with who is actually on court: leavers free their position,
   // newcomers take the position they were dropped on (or the first free one).
@@ -141,7 +151,10 @@ export function SubstitutionOverlay({ onCourt, bench, derivedStats, recording, o
     const dx = e.clientX - cand.startX;
     const dy = e.clientY - cand.startY;
     if (!cand.dragging && Math.hypot(dx, dy) > DRAG_THRESHOLD) cand.dragging = true;
-    if (cand.dragging) setDrag({ id: cand.id, x: e.clientX, y: e.clientY });
+    if (cand.dragging) {
+      setDrag({ id: cand.id, x: e.clientX, y: e.clientY });
+      setHoverPos(hitPosition(e.clientX, e.clientY));
+    }
   }
 
   function handleBenchPointerUp(e: React.PointerEvent) {
@@ -151,6 +164,7 @@ export function SubstitutionOverlay({ onCourt, bench, derivedStats, recording, o
     setSwapFrom(null);
     if (cand.dragging) {
       setDrag(null);
+      setHoverPos(null);
       const pos = hitPosition(e.clientX, e.clientY);
       if (pos !== null) placeBenchPlayer(cand.id, pos);
     } else {
@@ -182,6 +196,7 @@ export function SubstitutionOverlay({ onCourt, bench, derivedStats, recording, o
     setSwapFrom(null);
   }
 
+  const token = courtSize ? Math.max(40, Math.min(56, Math.round(courtSize.w * 0.15))) : 48;
   const draggedBench = drag ? bench.find((p) => p.user_id === drag.id) : null;
   const hint = armed
     ? "Toca na posição (1–5) do jogador que vai sair"
@@ -215,8 +230,14 @@ export function SubstitutionOverlay({ onCourt, bench, derivedStats, recording, o
           }}>✕</button>
         </div>
 
+        {/* Body: court + bench (side by side on wide screens, stacked on narrow ones) */}
+        <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: wide ? "row" : "column" }}>
+
         {/* Half court */}
-        <div ref={areaRef} style={{ flex: 1, minHeight: 0, margin: 12, display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <div ref={areaRef} style={{
+          flex: wide ? "1 1 0" : "0 0 46%", minHeight: 0, minWidth: 0, margin: 12,
+          display: "flex", alignItems: "center", justifyContent: "center",
+        }}>
           {courtSize && (
             <div style={{
               position: "relative", width: courtSize.w, height: courtSize.h, flexShrink: 0,
@@ -239,7 +260,8 @@ export function SubstitutionOverlay({ onCourt, bench, derivedStats, recording, o
                 const foulOut = fouls >= 5;
                 const isSwapSource = swapFrom === i;
                 const target = armed !== null && !!player;
-                const highlight = isSwapSource || target;
+                const dropHover = drag !== null && hoverPos === i;
+                const highlight = isSwapSource || target || dropHover;
                 return (
                   <div
                     key={pos.n}
@@ -249,19 +271,20 @@ export function SubstitutionOverlay({ onCourt, bench, derivedStats, recording, o
                     style={{
                       position: "absolute", left: `${pos.x}%`, top: `${pos.y}%`, transform: "translate(-50%,-50%)",
                       display: "flex", flexDirection: "column", alignItems: "center", gap: 4,
-                      minWidth: 72, padding: 4, cursor: armed || player ? "pointer" : "default",
+                      minWidth: 64, padding: 4, cursor: armed || player ? "pointer" : "default",
                     }}
                   >
                     <div style={{ position: "relative" }}>
                       <div style={{
-                        width: 56, height: 56, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center",
-                        fontFamily: MONO, fontWeight: 700, fontSize: player ? 18 : 20,
+                        width: token, height: token, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center",
+                        fontFamily: MONO, fontWeight: 700, fontSize: player ? Math.round(token * 0.32) : 20,
+                        transform: dropHover ? "scale(1.18)" : undefined, transition: "transform 80ms",
                         background: player ? "var(--panel)" : "transparent",
                         border: player
                           ? foulOut ? "2px dashed var(--danger)" : highlight ? "2px solid var(--accent)" : "2px solid var(--line)"
                           : "2px dashed var(--accent)",
                         color: player ? (foulOut ? "var(--danger)" : "var(--text)") : "var(--accent)",
-                        boxShadow: highlight ? "0 0 0 3px oklch(0.5 0.14 150 / 0.25)" : undefined,
+                        boxShadow: highlight ? "0 0 0 4px oklch(0.5 0.14 150 / 0.35)" : undefined,
                         opacity: player ? 1 : 0.7,
                       }}>
                         {player ? (player.jersey_number ?? "–") : pos.n}
@@ -286,36 +309,55 @@ export function SubstitutionOverlay({ onCourt, bench, derivedStats, recording, o
           )}
         </div>
 
-        {/* Bench strip */}
-        <div style={{ display: "flex", gap: 8, overflowX: "auto", padding: "10px 16px", borderTop: "1px solid var(--line)", flexShrink: 0 }}>
-          <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.08em", color: "var(--muted)", alignSelf: "center", whiteSpace: "nowrap" }}>
-            BANCO
+        {/* Bench: large drag cards */}
+        <div style={{
+          flex: wide ? "0 0 42%" : "1 1 0", minHeight: 0, minWidth: 0, overflowY: "auto",
+          padding: 12, display: "flex", flexDirection: "column", gap: 10,
+          borderLeft: wide ? "1px solid var(--line)" : undefined,
+          borderTop: wide ? undefined : "1px solid var(--line)",
+        }}>
+          <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.08em", color: "var(--muted)" }}>
+            BANCO · {bench.length}
           </span>
-          {bench.map((player) => {
-            const stats = derivedStats.get(player.user_id);
-            const isArmed = armed === player.user_id;
-            return (
-              <div
-                key={player.user_id}
-                onPointerDown={(e) => handleBenchPointerDown(player.user_id, e)}
-                onPointerMove={handleBenchPointerMove}
-                onPointerUp={handleBenchPointerUp}
-                style={{
-                  flexShrink: 0, display: "flex", alignItems: "center", gap: 6,
-                  padding: "8px 14px", borderRadius: 999, cursor: recording ? "default" : "grab",
-                  background: "var(--chip)", color: "var(--text)", fontSize: 13, fontWeight: 600,
-                  border: isArmed ? "2px solid var(--accent)" : "1px solid var(--line)",
-                  touchAction: "none", userSelect: "none",
-                }}
-              >
-                <span style={{ fontFamily: MONO, color: "var(--muted)" }}>#{player.jersey_number ?? "–"}</span>
-                {liveName(player.user.name)} · {stats?.pts ?? 0} pts · {formatMinutes(stats?.secs_played)}
-              </div>
-            );
-          })}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 10 }}>
+            {bench.map((player) => {
+              const stats = derivedStats.get(player.user_id);
+              const isArmed = armed === player.user_id;
+              const isDragging = drag?.id === player.user_id;
+              return (
+                <div
+                  key={player.user_id}
+                  onPointerDown={(e) => handleBenchPointerDown(player.user_id, e)}
+                  onPointerMove={handleBenchPointerMove}
+                  onPointerUp={handleBenchPointerUp}
+                  style={{
+                    display: "flex", alignItems: "center", gap: 10, minHeight: 84,
+                    padding: "12px 14px", borderRadius: 14, cursor: recording ? "default" : "grab",
+                    background: isArmed ? "var(--accentSoft)" : "var(--chip)", color: "var(--text)",
+                    border: isArmed ? "2px solid var(--accent)" : "2px solid var(--line)",
+                    opacity: isDragging ? 0.4 : 1,
+                    touchAction: "none", userSelect: "none",
+                  }}
+                >
+                  <span style={{ fontFamily: MONO, fontWeight: 800, fontSize: 28, color: "var(--muted)", minWidth: 36, textAlign: "center" }}>
+                    {player.jersey_number ?? "–"}
+                  </span>
+                  <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+                    <span style={{ fontSize: 14, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {liveName(player.user.name)}
+                    </span>
+                    <span style={{ fontSize: 12, color: "var(--muted)" }}>
+                      {stats?.pts ?? 0} pts · {formatMinutes(stats?.secs_played)}
+                    </span>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
           {bench.length === 0 && (
             <span style={{ fontSize: 12, color: "var(--muted)" }}>Sem suplentes disponíveis</span>
           )}
+        </div>
         </div>
       </div>
 
