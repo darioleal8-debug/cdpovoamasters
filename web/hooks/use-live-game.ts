@@ -841,6 +841,34 @@ export function useLiveGame(
     }
   }
 
+  // ── Opponent turnover ────────────────────────────────────
+
+  async function recordOpponentTurnover(): Promise<void> {
+    if (locked()) return;
+    if (!session) return;
+    if (recording) { busy(); return; }
+    setRecording(true);
+    try {
+      const { error: tovErr } = await supabase.rpc("record_play", {
+        p_game_session_id: session.id,
+        p_event_type:      "turnover",
+        p_period:          session.current_period,
+        p_clock_time_secs: Math.round(clockSecs),
+        p_is_home_team:    false,
+        p_points_delta:    0,
+        p_game_clock:      formatClock(clockSecs),
+        p_description:     "Opponent · Turnover",
+        p_client_id:       clientIdFor("opp-tov"),
+      });
+      if (tovErr) { toast({ title: "Error", description: tovErr.message, variant: "destructive" }); return; }
+      clientIdDone("opp-tov");
+      await Promise.all([loadPlays(session.id), loadSession()]);
+      liveNotice("✓ Opponent · Turnover");
+    } finally {
+      setRecording(false);
+    }
+  }
+
   // ── Substitution ────────────────────────────────────────
 
   /** Atomic substitution (one database transaction). Falls back to the step-by-step version if the
@@ -1310,7 +1338,7 @@ export function useLiveGame(
     loading, recording,
     startGame, startClock, stopClock, resetClock,
     recordPlay, pendingShot, confirmShot, cancelShot, recordOpponentPoints, recordOpponentMiss,
-    recordOpponentFoul, recordOpponentReb,
+    recordOpponentFoul, recordOpponentReb, recordOpponentTurnover,
     substitutePlayer, setLineup, callTimeout, undoPlay,
     nextPeriod, finishGame, publishToLeague, publishing,
   };

@@ -146,7 +146,7 @@ export default function LiveGamePage() {
     session, roster, onCourt, bench, onCourtIds, plays, clockSecs, loading, recording,
     startGame, startClock, stopClock,
     recordPlay, pendingShot, confirmShot, cancelShot,
-    recordOpponentPoints, recordOpponentMiss, recordOpponentFoul, recordOpponentReb,
+    recordOpponentPoints, recordOpponentMiss, recordOpponentFoul, recordOpponentReb, recordOpponentTurnover,
     substitutePlayer, setLineup, undoPlay, nextPeriod, finishGame, callTimeout,
   } = game;
 
@@ -292,6 +292,7 @@ export default function LiveGamePage() {
     onRecordOpponentMiss: recordOpponentMiss,
     onRecordOpponentFoul: recordOpponentFoul,
     onRecordOpponentReb: recordOpponentReb,
+    onRecordOpponentTurnover: recordOpponentTurnover,
     onStartClock: startClock,
     onStopClock: stopClock,
     onNextPeriod: handleNextPeriod,
@@ -803,11 +804,26 @@ export default function LiveGamePage() {
             <strong>{session?.away_score}</strong> {session?.opponent_name}
             <br />Confirm the final score? Once the game is finished, no stats can be changed.
           </p>
+          {!atOrPastRegulation && session && (
+            <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
+              ⚠ This game is only in period {session.current_period} of {REGULATION_PERIODS} — regulation time is not over yet.
+              Finishing now will end the game early.
+            </div>
+          )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setFinishDialog(false)}>Cancel</Button>
             <Button variant="destructive" disabled={recording}
-              onClick={async () => { const ok = await finishGame(); if (ok) setFinishDialog(false); }}>
-              🏁 Finish Game
+              onClick={async () => {
+                if (!atOrPastRegulation && session) {
+                  const confirmed = window.confirm(
+                    `The game is still in period ${session.current_period} of ${REGULATION_PERIODS}. Finish it early anyway?`
+                  );
+                  if (!confirmed) return;
+                }
+                const ok = await finishGame();
+                if (ok) setFinishDialog(false);
+              }}>
+              {atOrPastRegulation ? "🏁 Finish Game" : "🏁 Finish Early"}
             </Button>
           </DialogFooter>
         </DialogContent>
