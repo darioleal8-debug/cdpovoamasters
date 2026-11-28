@@ -1081,8 +1081,8 @@ export function useLiveGame(
       if (later.length > 0) return fail("Undo the later actions first");
     }
     if (type === "period_end") {
-      if (later.length > 0) return fail("Undo the later actions first");
-      if (session.current_period !== play.period + 1) return fail("This period end can no longer be undone");
+      // A closed period is final: its playing time has already been shared out among the players.
+      return fail("A closed period cannot be reopened");
     }
     if (type === "game_start" && plays.length > 1) {
       return fail("Undo all the other actions before undoing the game start");

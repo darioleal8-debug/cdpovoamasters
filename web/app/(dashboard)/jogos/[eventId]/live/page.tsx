@@ -782,15 +782,24 @@ export default function LiveGamePage() {
       {/* ── DIALOG: Próximo Período ──────────────────────── */}
       <Dialog open={periodDialog} onOpenChange={setPeriodDialog}>
         <DialogContent className="max-w-sm">
-          <DialogHeader><DialogTitle>{atOrPastRegulation ? "Overtime" : "Next Period"}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{atOrPastRegulation ? "Overtime" : "Close period and continue"}</DialogTitle></DialogHeader>
           <p className="text-sm text-muted-foreground">
             {atOrPastRegulation
               ? <>Game tied {session?.home_score}–{session?.away_score}. End period {session?.current_period} and go to overtime?</>
               : <>End period {session?.current_period} and move to period {(session?.current_period ?? 0) + 1}?</>}
           </p>
+          <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
+            ⚠ Period {session?.current_period} will be closed and <strong>cannot be reopened or changed</strong> afterwards.
+            {clockWhole > 0 && (
+              <> The {Math.floor(clockWhole / 60)}:{String(clockWhole % 60).padStart(2, "0")} left on the clock will be shared among the players who took part in this period, based on their actions.</>
+            )}
+          </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setPeriodDialog(false)}>Cancel</Button>
-            <Button onClick={async () => { await nextPeriod(); setPeriodDialog(false); }}>Confirm</Button>
+            <Button variant="destructive" disabled={recording}
+              onClick={async () => { await nextPeriod(); setPeriodDialog(false); }}>
+              Yes, close period {session?.current_period}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
