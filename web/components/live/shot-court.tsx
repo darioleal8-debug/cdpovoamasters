@@ -14,7 +14,7 @@ const H = COURT_L_M * U;   // 140
 const cx = W / 2;
 const by = BASKET_Y_M * U;
 
-function CourtLines({ lineOpacity = 0.7 }: { lineOpacity?: number }) {
+export function CourtLines({ lineOpacity = 0.7 }: { lineOpacity?: number }) {
   const cornerY = by + Math.sqrt(THREE_RADIUS_M ** 2 - THREE_CORNER_X_M ** 2) * U;
   const rx = THREE_CORNER_X_M * U;
   const threePath =
@@ -209,3 +209,7 @@ export function ZoneHeatmap({ stats, className, style }: BaseProps & { stats: Zo
 }
 
 export { BASKET_POINT };
+
+/** SVG viewBox size of the half court (basket at the top, half-court line at the bottom). */
+export const COURT_VIEW_W = W;
+export const COURT_VIEW_H = H;

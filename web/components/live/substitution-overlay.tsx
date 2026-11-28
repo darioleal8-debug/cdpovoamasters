@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PlayerWithUser } from "@/types/database";
 import type { DerivedPlayerStats } from "@/lib/live/derive-stats";
 import { formatMinutes } from "@/lib/live/minutes";
 import { liveName } from "@/lib/live/player-name";
+import { CourtLines, COURT_VIEW_H, COURT_VIEW_W } from "./shot-court";
 import { MONO, SANS } from "./tokens";
 
 interface Props {
@@ -17,29 +18,48 @@ interface Props {
   onClose: () => void;
 }
 
-// Fixed, schematic on-court slots — not meant to reflect real tactical positions,
-// just five evenly spread anchor points on the court graphic.
-const SLOTS = [
-  { left: "16%", top: "26%" },
-  { left: "38%", top: "10%" },
-  { left: "62%", top: "10%" },
-  { left: "84%", top: "26%", translateX: true },
-  { left: "50%", top: "58%", translateX: true },
+/**
+ * Basketball positions on the half court (basket at the top), as % of court width/height:
+ * 1 point guard (top of the key), 2 shooting guard (right wing), 3 small forward (left wing),
+ * 4 power forward (right elbow), 5 centre (left block).
+ */
+const POSITIONS: { n: number; label: string; x: number; y: number }[] = [
+  { n: 1, label: "Base", x: 50, y: 78 },
+  { n: 2, label: "Extremo-base", x: 85, y: 56 },
+  { n: 3, label: "Extremo", x: 15, y: 56 },
+  { n: 4, label: "Ala-pivô", x: 69, y: 36 },
+  { n: 5, label: "Pivô", x: 31, y: 20 },
 ];
 
 const DRAG_THRESHOLD = 10;
+const COURT_RATIO = COURT_VIEW_W / COURT_VIEW_H;
+
+type Slots = (string | null)[];
+
+function initialSlots(onCourt: PlayerWithUser[]): Slots {
+  const slots: Slots = [null, null, null, null, null];
+  onCourt.slice(0, 5).forEach((p, i) => { slots[i] = p.user_id; });
+  return slots;
+}
 
 /**
- * Full-screen substitution screen: drag a bench chip onto an on-court token to swap them,
- * or tap a bench chip to arm it and then tap the on-court token — either path calls the
- * same onSubstitute. Tap stays available because real drag-and-drop on a tablet, in a noisy
- * gym with a stressed scorer, is less reliable than two deliberate taps.
+ * Full-screen substitution screen on a basketball half court, players spread over positions 1–5.
+ * Drag a bench chip onto a position (or tap the chip, then the position) to substitute — the
+ * incoming player takes the position of the one leaving. Tap an on-court player and then another
+ * position to swap their positions. Tap stays available because real drag-and-drop on a tablet,
+ * in a noisy gym with a stressed scorer, is less reliable than two deliberate taps.
  */
 export function SubstitutionOverlay({ onCourt, bench, derivedStats, recording, onSubstitute, onSetLineup, onClose }: Props) {
   const [armed, setArmed] = useState<string | null>(null);
+  const [swapFrom, setSwapFrom] = useState<number | null>(null);
+  const [slots, setSlots] = useState<Slots>(() => initialSlots(onCourt));
   const [drag, setDrag] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [courtSize, setCourtSize] = useState<{ w: number; h: number } | null>(null);
   const dragCandidate = useRef<{ id: string; startX: number; startY: number; dragging: boolean } | null>(null);
-  const courtRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const slotRefs = useRef<(HTMLDivElement | null)[]>([null, null, null, null, null]);
+  const areaRef = useRef<HTMLDivElement>(null);
+  // Where an incoming player should land once the lineup update arrives (playerId → position index).
+  const pendingPos = useRef<Map<string, number>>(new Map());
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }
@@ -47,17 +67,65 @@ export function SubstitutionOverlay({ onCourt, bench, derivedStats, recording, o
     return () => document.removeEventListener("keydown", onKey, true);
   }, [onClose]);
 
-  function hitCourtId(clientX: number, clientY: number): string | null {
-    for (const [id, el] of courtRefs.current) {
+  // Fit the half court (fixed aspect ratio) inside the available area.
+  useLayoutEffect(() => {
+    const el = areaRef.current;
+    if (!el) return;
+    function fit() {
+      const r = el!.getBoundingClientRect();
+      const w = Math.min(r.width, r.height * COURT_RATIO);
+      setCourtSize({ w, h: w / COURT_RATIO });
+    }
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // Keep positions in sync with who is actually on court: leavers free their position,
+  // newcomers take the position they were dropped on (or the first free one).
+  const courtKey = onCourt.map((p) => p.user_id).join(",");
+  useEffect(() => {
+    const ids = new Set(onCourt.map((p) => p.user_id));
+    setSlots((prev) => {
+      const next: Slots = prev.map((id) => (id && ids.has(id) ? id : null));
+      const placed = new Set(next.filter(Boolean) as string[]);
+      for (const p of onCourt) {
+        if (placed.has(p.user_id)) continue;
+        const want = pendingPos.current.get(p.user_id);
+        const idx = want !== undefined && next[want] === null ? want : next.indexOf(null);
+        if (idx === -1) continue;
+        next[idx] = p.user_id;
+        placed.add(p.user_id);
+      }
+      pendingPos.current.clear();
+      return next.some((id, i) => id !== prev[i]) ? next : prev;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [courtKey]);
+
+  const playerById = new Map(onCourt.map((p) => [p.user_id, p]));
+
+  function hitPosition(clientX: number, clientY: number): number | null {
+    for (let i = 0; i < slotRefs.current.length; i++) {
+      const el = slotRefs.current[i];
+      if (!el) continue;
       const r = el.getBoundingClientRect();
-      if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) return id;
+      if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) return i;
     }
     return null;
   }
 
-  function finishSub(inId: string, outId: string) {
+  /** Bench player goes onto position `pos`: substitutes whoever is there, or fills an empty position. */
+  function placeBenchPlayer(inId: string, pos: number) {
     if (recording) return;
-    onSubstitute(inId, outId);
+    const occupant = slots[pos];
+    pendingPos.current.set(inId, pos);
+    if (occupant) {
+      onSubstitute(inId, occupant);
+    } else if (onCourt.length < 5) {
+      onSetLineup([...onCourt.map((p) => p.user_id), inId]);
+    }
     setArmed(null);
   }
 
@@ -80,25 +148,46 @@ export function SubstitutionOverlay({ onCourt, bench, derivedStats, recording, o
     const cand = dragCandidate.current;
     dragCandidate.current = null;
     if (!cand) return;
+    setSwapFrom(null);
     if (cand.dragging) {
       setDrag(null);
-      const targetId = hitCourtId(e.clientX, e.clientY);
-      if (targetId) finishSub(cand.id, targetId);
+      const pos = hitPosition(e.clientX, e.clientY);
+      if (pos !== null) placeBenchPlayer(cand.id, pos);
     } else {
-      // Plain tap: arm this bench player, or add directly if a slot is open.
+      // Plain tap: add straight onto the first free position, or arm this bench player.
       if (onCourt.length < 5) {
-        onSetLineup([...onCourt.map((p) => p.user_id), cand.id]);
+        placeBenchPlayer(cand.id, slots.indexOf(null));
       } else {
         setArmed((prev) => (prev === cand.id ? null : cand.id));
       }
     }
   }
 
-  function handleCourtTap(outId: string) {
-    if (armed) finishSub(armed, outId);
+  function handlePositionTap(pos: number) {
+    if (armed) {
+      placeBenchPlayer(armed, pos);
+      return;
+    }
+    if (swapFrom === null) {
+      if (slots[pos]) setSwapFrom(pos);
+      return;
+    }
+    if (swapFrom !== pos) {
+      setSlots((prev) => {
+        const next = [...prev];
+        [next[swapFrom], next[pos]] = [next[pos], next[swapFrom]];
+        return next;
+      });
+    }
+    setSwapFrom(null);
   }
 
   const draggedBench = drag ? bench.find((p) => p.user_id === drag.id) : null;
+  const hint = armed
+    ? "Toca na posição (1–5) do jogador que vai sair"
+    : swapFrom !== null
+      ? "Toca noutra posição para trocar os dois jogadores de posição"
+      : "Arrasta um suplente para uma posição, ou toca nele e depois na posição. Toca num jogador em campo para trocar de posição";
 
   return (
     <div
@@ -112,62 +201,89 @@ export function SubstitutionOverlay({ onCourt, bench, derivedStats, recording, o
       onClick={(e) => { if (e.target === e.currentTarget && !recording) onClose(); }}
     >
       <div style={{
-        margin: "auto", width: "min(880px, 96vw)", height: "min(640px, 92vh)",
+        margin: "auto", width: "min(880px, 96vw)", height: "min(700px, 94vh)",
         background: "var(--panel)", color: "var(--text)", border: "1px solid var(--line)",
         borderRadius: 18, display: "flex", flexDirection: "column", overflow: "hidden",
       }}>
         {/* Header */}
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 16px", borderBottom: "1px solid var(--line)", flexShrink: 0 }}>
           <span style={{ fontSize: 13, fontWeight: 800 }}>Substituições</span>
-          <span style={{ fontSize: 11, color: "var(--muted)", flex: 1 }}>
-            {armed ? "Toca no jogador em campo que vai sair" : "Arrasta um suplente para o campo, ou toca nele e depois no jogador que sai"}
-          </span>
-          <button onClick={onClose} style={{
+          <span style={{ fontSize: 11, color: "var(--muted)", flex: 1 }}>{hint}</span>
+          <button onClick={onClose} aria-label="Fechar" style={{
             width: 32, height: 32, borderRadius: 8, border: "1px solid var(--line)",
             background: "var(--chip)", color: "var(--text)", cursor: "pointer", fontSize: 14,
           }}>✕</button>
         </div>
 
-        {/* Court */}
-        <div style={{ flex: 1, minHeight: 0, position: "relative", margin: 12, borderRadius: 14, background: "var(--accentSoft)", border: "2px solid var(--accent)" }}>
-          <div style={{ position: "absolute", inset: 10, border: "2px solid var(--accent)", borderRadius: 10, opacity: 0.5 }} />
-          <div style={{
-            position: "absolute", left: "50%", top: "50%", width: "22%", aspectRatio: "1", minWidth: 60,
-            border: "2px solid var(--accent)", borderRadius: "50%", opacity: 0.5, transform: "translate(-50%,-50%)",
-          }} />
-          {onCourt.map((player, i) => {
-            const stats = derivedStats.get(player.user_id);
-            const fouls = stats?.fouls_total ?? 0;
-            const foulOut = fouls >= 5;
-            const slot = SLOTS[i] ?? SLOTS[SLOTS.length - 1];
-            return (
-              <div
-                key={player.user_id}
-                data-court-id={player.user_id}
-                ref={(el) => { if (el) courtRefs.current.set(player.user_id, el); else courtRefs.current.delete(player.user_id); }}
-                onClick={() => handleCourtTap(player.user_id)}
-                style={{
-                  position: "absolute", left: slot.left, top: slot.top,
-                  transform: slot.translateX ? "translate(-100%,0)" : undefined,
-                  display: "flex", flexDirection: "column", alignItems: "center", gap: 4, cursor: armed ? "pointer" : "default",
-                }}
+        {/* Half court */}
+        <div ref={areaRef} style={{ flex: 1, minHeight: 0, margin: 12, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          {courtSize && (
+            <div style={{
+              position: "relative", width: courtSize.w, height: courtSize.h, flexShrink: 0,
+              borderRadius: 12, overflow: "hidden", background: "var(--accentSoft)", border: "2px solid var(--accent)",
+            }}>
+              <svg
+                viewBox={`0 0 ${COURT_VIEW_W} ${COURT_VIEW_H}`}
+                preserveAspectRatio="none"
+                aria-hidden
+                style={{ position: "absolute", inset: 0, width: "100%", height: "100%", color: "var(--accent)" }}
               >
-                <div style={{
-                  width: 56, height: 56, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center",
-                  fontFamily: MONO, fontWeight: 700, fontSize: 18,
-                  background: "var(--panel)",
-                  border: foulOut ? "2px dashed var(--danger)" : armed ? "2px solid var(--accent)" : "2px solid var(--line)",
-                  color: foulOut ? "var(--danger)" : "var(--text)",
-                  boxShadow: armed ? "0 0 0 3px oklch(0.5 0.14 150 / 0.2)" : undefined,
-                }}>
-                  {player.jersey_number ?? "–"}
-                </div>
-                <span style={{ fontSize: 11, fontWeight: 700, color: "var(--text)", background: "var(--panel)", padding: "1px 6px", borderRadius: 999, whiteSpace: "nowrap" }}>
-                  {liveName(player.user.name)}{foulOut ? " ⚠ 5F" : ""}
-                </span>
-              </div>
-            );
-          })}
+                <CourtLines lineOpacity={0.55} />
+              </svg>
+
+              {POSITIONS.map((pos, i) => {
+                const playerId = slots[i];
+                const player = playerId ? playerById.get(playerId) : undefined;
+                const stats = player ? derivedStats.get(player.user_id) : undefined;
+                const fouls = stats?.fouls_total ?? 0;
+                const foulOut = fouls >= 5;
+                const isSwapSource = swapFrom === i;
+                const target = armed !== null && !!player;
+                const highlight = isSwapSource || target;
+                return (
+                  <div
+                    key={pos.n}
+                    ref={(el) => { slotRefs.current[i] = el; }}
+                    data-position={pos.n}
+                    onClick={() => handlePositionTap(i)}
+                    style={{
+                      position: "absolute", left: `${pos.x}%`, top: `${pos.y}%`, transform: "translate(-50%,-50%)",
+                      display: "flex", flexDirection: "column", alignItems: "center", gap: 4,
+                      minWidth: 72, padding: 4, cursor: armed || player ? "pointer" : "default",
+                    }}
+                  >
+                    <div style={{ position: "relative" }}>
+                      <div style={{
+                        width: 56, height: 56, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center",
+                        fontFamily: MONO, fontWeight: 700, fontSize: player ? 18 : 20,
+                        background: player ? "var(--panel)" : "transparent",
+                        border: player
+                          ? foulOut ? "2px dashed var(--danger)" : highlight ? "2px solid var(--accent)" : "2px solid var(--line)"
+                          : "2px dashed var(--accent)",
+                        color: player ? (foulOut ? "var(--danger)" : "var(--text)") : "var(--accent)",
+                        boxShadow: highlight ? "0 0 0 3px oklch(0.5 0.14 150 / 0.25)" : undefined,
+                        opacity: player ? 1 : 0.7,
+                      }}>
+                        {player ? (player.jersey_number ?? "–") : pos.n}
+                      </div>
+                      {player && (
+                        <span style={{
+                          position: "absolute", top: -6, left: -6, width: 20, height: 20, borderRadius: "50%",
+                          display: "flex", alignItems: "center", justifyContent: "center",
+                          background: "var(--accent)", color: "var(--accentInk)", fontFamily: MONO, fontSize: 11, fontWeight: 800,
+                        }}>
+                          {pos.n}
+                        </span>
+                      )}
+                    </div>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: "var(--text)", background: "var(--panel)", padding: "1px 6px", borderRadius: 999, whiteSpace: "nowrap" }}>
+                      {player ? `${liveName(player.user.name)}${foulOut ? " ⚠ 5F" : ""}` : pos.label}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Bench strip */}
