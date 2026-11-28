@@ -504,20 +504,7 @@ export function Layout1a({
 
       {/* ON COURT section — fills whatever height remains, no scrolling */}
       <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
-        <SectionLabel
-          right={
-            <button
-              onClick={() => setSubOverlayOpen(true)}
-              style={{
-                fontFamily: SANS, fontSize: 12, fontWeight: 700, cursor: "pointer",
-                padding: "6px 14px", borderRadius: 999,
-                background: "var(--chip)", border: "1px solid var(--line)", color: "var(--text)",
-              }}
-            >
-              🔁 Substituições ({bench.length})
-            </button>
-          }
-        >
+        <SectionLabel>
           ON COURT · {onCourt.length}/5 · tap a player, then an action
         </SectionLabel>
 
@@ -571,6 +558,22 @@ export function Layout1a({
                 </button>
               );
             })}
+            {/* Substitutions — shown as a 6th "player" card in the free cell */}
+            <button
+              onClick={() => setSubOverlayOpen(true)}
+              aria-label="Substituições"
+              style={{
+                fontFamily: SANS, cursor: "pointer", display: "flex", flexDirection: "column",
+                alignItems: "center", justifyContent: "center", gap: 6, padding: 12, borderRadius: 14,
+                background: "var(--accentSoft)", border: "2px dashed var(--accent)", color: "var(--text)",
+              }}
+            >
+              <span style={{ fontSize: 34, lineHeight: 1 }}>🔁</span>
+              <span style={{ fontSize: 16, fontWeight: 800 }}>Substituições</span>
+              <span style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)" }}>
+                {bench.length} no banco
+              </span>
+            </button>
           </div>
 
           {/* Action panel */}
