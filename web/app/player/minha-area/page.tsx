@@ -8,6 +8,8 @@ import {
 } from "lucide-react";
 import { StatsSection } from "@/components/player/stats-section";
 import { lisbonDateTime } from "@/lib/event-time";
+import { clubIdForUser } from "@/lib/auth/club";
+import { loadWeekGames } from "@/lib/games/load-week-games";
 import { pickNextTraining } from "@/lib/time/pick-next-training";
 import { PendingPresenceConfirmations } from "@/components/trainings/pending-presence-confirmations";
 import type { AvailabilityRosterRow } from "@/types/availability";
@@ -165,73 +167,49 @@ export default async function MinhaAreaPage() {
     trainingRoster = (rosterRows ?? []) as AvailabilityRosterRow[];
   }
 
-  // ── Próximo jogo (inline para calcular pending + evitar re-render) ────────────
-  const { data: nextGameRaw } = await supabase
-    .from("events")
-    .select("id, title, event_date, event_time, location, description, opponent")
-    .eq("type", "jogo")
-    .eq("is_club_game", true)
-    .is("deleted_at", null)
-    .gte("event_date", today)
-    .order("event_date", { ascending: true })
-    .limit(1)
-    .maybeSingle();
+  // ── Jogos da semana do próximo jogo ───────────────────────
+  const clubId = await clubIdForUser(supabase, user.id);
+  const weekGames = await loadWeekGames(supabase, { clubId, today });
 
-  // Parse gameMeta from description
-  let gameMeta: { home_team: string; away_team: string; is_home: boolean } | null = null;
-  if (nextGameRaw?.description) {
+  // Um utilizador pode ter vários perfis de jogador (um por época), por isso comparamos com todos.
+  const { data: myPlayers } = await supabase
+    .from("players").select("id").eq("user_id", user.id);
+  const myPlayerIds = (myPlayers ?? []).map((p) => p.id as string);
+  const callupsByGame = await getCallupsByGame(weekGames.map((g) => g.id));
+
+  const games: GameData[] = await Promise.all(weekGames.map(async (g) => {
+    let gameMeta: GameData["gameMeta"] = null;
     try {
-      const m = JSON.parse(nextGameRaw.description as string) as { home_team?: unknown; away_team?: unknown; is_home?: unknown };
+      const m = JSON.parse(g.description ?? "") as { home_team?: unknown; away_team?: unknown; is_home?: unknown };
       if (m.home_team && m.away_team && typeof m.is_home === "boolean") {
         gameMeta = { home_team: String(m.home_team), away_team: String(m.away_team), is_home: m.is_home };
       }
     } catch { /* silently ignore */ }
-  }
 
-  const nextGame: GameData | null = nextGameRaw
-    ? {
-        id:         nextGameRaw.id as string,
-        event_date: nextGameRaw.event_date as string,
-        event_time: nextGameRaw.event_time as string | null,
-        location:   nextGameRaw.location as string | null,
-        opponent:   nextGameRaw.opponent as string | null,
-        title:      nextGameRaw.title as string,
-        gameMeta,
-      }
-    : null;
-
-  // ── Disponibilidade no jogo ───────────────────────────────
-  let gameAnswer: "yes" | "no" | null = null;
-  if (nextGame && linkedPlayer?.id) {
-    const { data: av } = await supabase
-      .from("game_availability")
-      .select("status")
-      .eq("game_id", nextGame.id)
-      .eq("player_id", linkedPlayer.id)
-      .maybeSingle();
-    if (av?.status === "available")   gameAnswer = "yes";
-    if (av?.status === "unavailable") gameAnswer = "no";
-  }
-
-  // ── Convocatória do próximo jogo ──────────────────────────
-  // Lista completa (visível a todo o plantel). Um utilizador pode ter vários
-  // perfis de jogador (um por época), por isso comparamos com todos.
-  const { data: myPlayers } = await supabase
-    .from("players").select("id").eq("user_id", user.id);
-  const myPlayerIds = (myPlayers ?? []).map((p) => p.id as string);
-  const nextGameCallups = nextGame
-    ? (await getCallupsByGame([nextGame.id])).get(nextGame.id) ?? []
-    : [];
-  const gameCalledUp = nextGameCallups.some((c) => myPlayerIds.includes(c.player_id));
-
-  // Confirmados no jogo (respostas "available")
-  const { count: gameConfirmedCount } = nextGame
-    ? await supabase
-        .from("game_availability")
+    const [own, confirmed] = await Promise.all([
+      linkedPlayer?.id
+        ? supabase.from("game_availability").select("status")
+            .eq("game_id", g.id).eq("player_id", linkedPlayer.id).maybeSingle()
+        : Promise.resolve({ data: null }),
+      supabase.from("game_availability")
         .select("*", { count: "exact", head: true })
-        .eq("game_id", nextGame.id)
-        .eq("status", "available")
-    : { count: 0 };
+        .eq("game_id", g.id).eq("status", "available"),
+    ]);
+
+    return {
+      id:             g.id,
+      event_date:     g.event_date,
+      event_time:     g.event_time,
+      location:       g.location,
+      opponent:       g.opponent,
+      title:          g.title,
+      gameMeta,
+      answer:         own.data?.status === "available" ? "yes" : own.data?.status === "unavailable" ? "no" : null,
+      confirmedCount: confirmed.count ?? 0,
+      deadlineIso:    lisbonDateTime(g.event_date, g.event_time).toISOString(),
+      calledUp:       (callupsByGame.get(g.id) ?? []).some((c) => myPlayerIds.includes(c.player_id)),
+    };
+  }));
 
   const trainingConfirmedCount = trainingRoster.filter((r) => r.status === "going").length;
 
@@ -239,10 +217,6 @@ export default async function MinhaAreaPage() {
   const trainingDeadlineIso = nextTraining
     ? lisbonDateTime(nextTraining.date, nextTraining.start_time).toISOString()
     : null;
-  const gameDeadlineIso = nextGame
-    ? lisbonDateTime(nextGame.event_date, nextGame.event_time).toISOString()
-    : null;
-
   // ── Comunicados ───────────────────────────────────────────
   // Em destaque: soltos 72h; afetos a jogo/treino até ao final dele. Cartão: os 3 mais recentes.
   let highlighted: AnnouncementDTO[] = [];
@@ -296,17 +270,16 @@ export default async function MinhaAreaPage() {
         trainingAnswer={trainingAnswer}
         trainingConfirmedCount={trainingConfirmedCount}
         trainingDeadlineIso={trainingDeadlineIso}
-        gameData={nextGame}
-        gameAnswer={gameAnswer}
-        gameConfirmedCount={gameConfirmedCount ?? 0}
-        gameDeadlineIso={gameDeadlineIso}
-        gameCalledUp={gameCalledUp}
+        games={games}
         noPlayerProfile={linkedPlayer === null}
       />
 
-      {/* ── Convocados do próximo jogo ── */}
-      {nextGame && (
+      {/* ── Convocados de cada jogo da semana ── */}
+      {games.map((g) => {
+        const callups = callupsByGame.get(g.id) ?? [];
+        return (
         <div
+          key={g.id}
           style={{
             background: "#FFFDFA",
             borderRadius: "8px",
@@ -326,18 +299,19 @@ export default async function MinhaAreaPage() {
                 margin: 0,
               }}
             >
-              Convocados{nextGameCallups.length > 0 ? ` (${nextGameCallups.length})` : ""} · próximo jogo
+              Convocados{callups.length > 0 ? ` (${callups.length})` : ""} · {games.length > 1 ? g.opponent ?? g.title : "próximo jogo"}
             </p>
             <Link
-              href={`/player/meus-jogos/${nextGame.id}`}
+              href={`/player/meus-jogos/${g.id}`}
               style={{ fontFamily: "var(--font-barlow, sans-serif)", fontSize: "12px", fontWeight: 600, color: "#C2530A", textDecoration: "none", whiteSpace: "nowrap" }}
             >
               Ver jogo →
             </Link>
           </div>
-          <CallupsList players={nextGameCallups} highlightIds={myPlayerIds} />
+          <CallupsList players={callups} highlightIds={myPlayerIds} />
         </div>
-      )}
+        );
+      })}
 
       {/* ── Aviso de quotas em atraso ── */}
       {isPaymentLate && (

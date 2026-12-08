@@ -22,6 +22,7 @@ interface Props {
   loading?: boolean;
   playerId?: string | null;
   myGameAvailability?: "yes" | "no" | null;
+  label?: string;
 }
 
 function fmtDate(d: string, t?: string | null): string {
@@ -32,7 +33,7 @@ function fmtDate(d: string, t?: string | null): string {
   return t ? `${cap} · ${t.slice(0, 5).replace(":", "h")}` : cap;
 }
 
-export function NextGameDashboard({ game, loading, playerId, myGameAvailability }: Props) {
+export function NextGameDashboard({ game, loading, playerId, myGameAvailability, label = "Próximo jogo" }: Props) {
   if (loading) {
     return (
       <section
@@ -110,7 +111,7 @@ export function NextGameDashboard({ game, loading, playerId, myGameAvailability 
               className="text-[10px] font-bold uppercase tracking-label px-2.5 py-1 rounded-full"
               style={{ background: "rgba(249,115,22,.15)", color: "var(--action, #F97316)" }}
             >
-              Próximo jogo
+              {label}
             </span>
             {game.competition && (
               <span className="text-[11px] font-medium" style={{ color: "rgba(255,255,255,0.4)" }}>

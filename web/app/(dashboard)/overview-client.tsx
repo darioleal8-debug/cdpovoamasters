@@ -20,12 +20,13 @@ import { createClient }       from "@/lib/supabase/client";
 // ── Types ─────────────────────────────────────────────────────
 interface DashboardData {
   season:       { id: string; name: string; year: string; status: string } | null;
-  nextGame:     {
+  games:        Array<{
     id: string; title: string; opponent: string | null;
     event_date: string; event_time: string | null;
     location: string | null; competition: string | null;
     days_until: number; callup_count: number; roster_size: number;
-  } | null;
+    my_availability: "yes" | "no" | null;
+  }>;
   nextTraining: {
     id: string; event_date: string; event_time: string | null;
     location: string | null; training_kind: string | null;
@@ -47,7 +48,6 @@ interface DashboardData {
   } | null;
   isPlayer:            boolean;
   playerId?:           string | null;
-  myGameAvailability?: "yes" | "no" | null;
 }
 
 type View = "treinador" | "jogador";
@@ -288,6 +288,24 @@ function TrainingConflictWarning({ seasonId }: { seasonId: string | null | undef
   );
 }
 
+// ── Jogos da semana (um cartão por jogo) ───────────────────────
+function WeekGames({ data }: { data: DashboardData }) {
+  if (data.games.length === 0) return <NextGameDashboard game={null} />;
+  return (
+    <>
+      {data.games.map((g, i) => (
+        <NextGameDashboard
+          key={g.id}
+          game={g}
+          playerId={data.playerId}
+          myGameAvailability={g.my_availability}
+          label={data.games.length > 1 ? `Jogo ${i + 1} de ${data.games.length}` : undefined}
+        />
+      ))}
+    </>
+  );
+}
+
 // ── TrainerView — extraído para fora do OverviewClient ─────────
 interface TrainerViewProps {
   data: DashboardData;
@@ -301,11 +319,7 @@ function TrainerView({ data }: TrainerViewProps) {
     <div className="grid gap-5 md:grid-cols-[1fr_340px]">
       <div className="flex flex-col gap-5 order-2 md:order-1">
         <TrainingConflictWarning seasonId={data.season?.id} />
-        <NextGameDashboard
-          game={data.nextGame}
-          playerId={data.playerId}
-          myGameAvailability={data.myGameAvailability}
-        />
+        <WeekGames data={data} />
         <TasksCard tasks={data.tasks} tasks_total={data.tasks_total} />
       </div>
       <div className="flex flex-col gap-4 order-1 md:order-2">
@@ -330,11 +344,7 @@ function PlayerView({ data }: PlayerViewProps) {
     <PendingPresenceConfirmations />
     <div className="grid gap-5 md:grid-cols-[1fr_340px]">
       <div className="flex flex-col gap-5">
-        <NextGameDashboard
-          game={data.nextGame}
-          playerId={data.playerId}
-          myGameAvailability={data.myGameAvailability}
-        />
+        <WeekGames data={data} />
         <NextTrainingCard training={data.nextTraining} />
       </div>
       <div className="flex flex-col gap-4">

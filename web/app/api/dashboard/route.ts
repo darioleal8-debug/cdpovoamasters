@@ -4,6 +4,7 @@ import { pickNextTraining } from "@/lib/time/pick-next-training";
 import { NextRequest, NextResponse } from "next/server";
 import { authorize } from "@/lib/auth/guards";
 import { createAdminClient } from "@/lib/supabase/server";
+import { loadWeekGames } from "@/lib/games/load-week-games";
 import { getOfficialGameSessionIds } from "@/lib/stats/official-games";
 import { listHighlighted } from "@/lib/announcements/load";
 
@@ -50,7 +51,7 @@ export async function GET(req: NextRequest) {
 
   if (!sid) {
     return NextResponse.json({
-      season: null, nextGame: null, nextTraining: null,
+      season: null, games: [], nextTraining: null,
       metrics: { players: 0, wins: 0, losses: 0, draws: 0 },
       tasks: [], tasks_total: 0, announcements: [], playerData: null, isPlayer: false,
     });
@@ -58,21 +59,15 @@ export async function GET(req: NextRequest) {
 
   // ── Queries paralelas ────────────────────────────────────
   const [
-    playersRes, nextGameRes, nextTrainingRes,
+    playersRes, weekGames, nextTrainingRes,
     latePayRes, incompleteRes, rosterSizeRes,
     ourTeamRes,
   ] = await Promise.all([
     // Contagem de jogadores
     supabase.from("players").select("id", { count: "exact", head: true }).eq("season_id", sid),
 
-    // Próximo jogo do CD Póvoa (is_club_game = true)
-    supabase.from("events")
-      .select("id,title,event_date,event_time,location,competition,opponent")
-      .eq("type", "jogo").eq("season_id", sid)
-      .eq("is_club_game", true)
-      .is("deleted_at", null)
-      .gte("event_date", today)
-      .order("event_date", { ascending: true }).limit(1).maybeSingle(),
+    // Jogos da semana do próximo jogo (do clube e partilhados da Liga/Taça)
+    loadWeekGames(supabase, { clubId, seasonId: sid, today }),
 
     // Próximo treino — inclui ontem para cobrir janela pós-treino de 3h
     supabase.from("trainings")
@@ -109,48 +104,10 @@ export async function GET(req: NextRequest) {
   ]);
 
   const ourTeamName   = ourTeamRes.data?.name ?? null;
-  let   nextGame      = nextGameRes.data ?? null;
+  const nextGame      = weekGames[0] ?? null;
   const nextTraining  = pickNextTraining(nextTrainingRes.data ?? [], now);
   const playerCount   = playersRes.count ?? 0;
   const rosterSize    = rosterSizeRes.count ?? 0;
-
-  // Espelho da Liga: clubes associados a uma equipa da Liga (clubs.league_team_id) não têm
-  // os jogos oficiais na sua época (events.is_club_game) — vivem nos eventos partilhados da
-  // Liga (club_id IS NULL). Tal como o calendário do clube, usa-os e fica com o mais próximo.
-  if (ourTeamName) {
-    const { data: ligaEvents } = await supabase.from("events")
-      .select("id,title,event_date,event_time,location,competition,opponent,description")
-      .is("club_id", null)
-      .eq("type", "jogo").eq("competition", "Liga")
-      .is("deleted_at", null)
-      .not("description", "is", null)
-      .gte("event_date", today)
-      .order("event_date", { ascending: true })
-      .order("event_time", { ascending: true });
-
-    for (const ev of ligaEvents ?? []) {
-      let home: string | undefined, away: string | undefined;
-      try {
-        const meta = JSON.parse(ev.description as string) as { home_team?: string; away_team?: string };
-        home = meta.home_team; away = meta.away_team;
-      } catch { continue; }
-      if (home !== ourTeamName && away !== ourTeamName) continue;
-
-      // Em caso de empate de data/hora prevalece o jogo da época do clube (mesmo jogo no CD Póvoa)
-      const own = nextGame;
-      const ligaIsEarlier = !own
-        || ev.event_date < own.event_date
-        || (ev.event_date === own.event_date && (ev.event_time ?? "") < (own.event_time ?? ""));
-      if (ligaIsEarlier) {
-        nextGame = {
-          id: ev.id, title: ev.title, event_date: ev.event_date, event_time: ev.event_time,
-          location: ev.location, competition: ev.competition,
-          opponent: (home === ourTeamName ? away : home) ?? ev.opponent,
-        };
-      }
-      break; // eventos já ordenados por data/hora: o primeiro do clube é o próximo
-    }
-  }
 
   // Vitórias / Derrotas da temporada actual
   let wins = 0, losses = 0;
@@ -166,18 +123,15 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  // Contagem de convocados para o próximo jogo
-  let callupCount = 0;
+  // Contagem de convocados por jogo
+  const callupCounts = new Map<string, number>();
+  await Promise.all(weekGames.map(async (g) => {
+    const { data: callups } = await supabase.from("game_callups").select("id").eq("game_id", g.id);
+    callupCounts.set(g.id, (callups ?? []).length);
+  }));
+  const callupCount = nextGame ? callupCounts.get(nextGame.id) ?? 0 : 0;
   let topAvatars:  Array<{ id: string; name: string; photo_url: string | null }> = [];
   let attendedCount = 0;
-
-  if (nextGame) {
-    const { data: callups } = await supabase
-      .from("game_callups")
-      .select("id")
-      .eq("game_id", nextGame.id);
-    callupCount = (callups ?? []).length;
-  }
 
   if (nextTraining) {
     const { data: attendance } = await supabase
@@ -311,7 +265,7 @@ export async function GET(req: NextRequest) {
   } | null = null;
 
   let playerId:            string | null = null;
-  let myGameAvailability:  "yes" | "no" | null = null;
+  const myAvailability = new Map<string, "yes" | "no">();
 
   const isPlayer = userProfile?.role === "jogador" ||
     (Array.isArray(userProfile?.roles_extra) && userProfile?.roles_extra.includes("jogador"));
@@ -333,14 +287,16 @@ export async function GET(req: NextRequest) {
           : Promise.resolve({ data: [] as Array<{ pts: number }> }),
         supabase.from("training_attendance").select("status").eq("player_id", pid),
         supabase.from("player_payments").select("status").eq("player_id", pid).eq("season_id", sid),
-        nextGame?.id
-          ? supabase.from("game_availability").select("status")
-              .eq("game_id", nextGame.id).eq("player_id", pid).maybeSingle()
-          : Promise.resolve({ data: null }),
+        weekGames.length
+          ? supabase.from("game_availability").select("game_id, status")
+              .in("game_id", weekGames.map((g) => g.id)).eq("player_id", pid)
+          : Promise.resolve({ data: [] }),
       ]);
 
-      if ((avRes as { data: { status: string } | null }).data?.status === "available")   myGameAvailability = "yes";
-      if ((avRes as { data: { status: string } | null }).data?.status === "unavailable") myGameAvailability = "no";
+      for (const a of (avRes.data ?? []) as Array<{ game_id: string; status: string }>) {
+        if (a.status === "available")   myAvailability.set(a.game_id, "yes");
+        if (a.status === "unavailable") myAvailability.set(a.game_id, "no");
+      }
 
       const stats = (statsRes.data ?? []) as Array<{ pts: number }>;
       const att   = (attRes.data  ?? []) as Array<{ status: string }>;
@@ -397,20 +353,19 @@ export async function GET(req: NextRequest) {
   // ── Resposta ─────────────────────────────────────────────
   return NextResponse.json({
     season,
-    nextGame: nextGame
-      ? {
-          id:           nextGame.id,
-          title:        nextGame.title,
-          opponent:     nextGame.opponent,
-          event_date:   nextGame.event_date,
-          event_time:   nextGame.event_time,
-          location:     nextGame.location,
-          competition:  nextGame.competition,
-          days_until:   daysUntil(nextGame.event_date),
-          callup_count: callupCount,
-          roster_size:  rosterSize,
-        }
-      : null,
+    games: weekGames.map((g) => ({
+      id:              g.id,
+      title:           g.title,
+      opponent:        g.opponent,
+      event_date:      g.event_date,
+      event_time:      g.event_time,
+      location:        g.location,
+      competition:     g.competition,
+      days_until:      daysUntil(g.event_date),
+      callup_count:    callupCounts.get(g.id) ?? 0,
+      roster_size:     rosterSize,
+      my_availability: myAvailability.get(g.id) ?? null,
+    })),
     nextTraining: nextTraining
       ? {
           id:             nextTraining.id,
@@ -435,6 +390,5 @@ export async function GET(req: NextRequest) {
     playerData,
     isPlayer,
     playerId,
-    myGameAvailability,
   });
 }

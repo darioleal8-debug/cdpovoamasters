@@ -27,6 +27,11 @@ export type GameData = {
   opponent: string | null;
   title: string;
   gameMeta: { home_team: string; away_team: string; is_home: boolean } | null;
+  answer: Answer | null;
+  confirmedCount: number;
+  deadlineIso: string;
+  /** true quando o jogador está convocado para este jogo */
+  calledUp: boolean;
 };
 
 interface Props {
@@ -35,12 +40,8 @@ interface Props {
   trainingAnswer: Answer | null;
   trainingConfirmedCount: number;
   trainingDeadlineIso: string | null;
-  gameData: GameData | null;
-  gameAnswer: Answer | null;
-  gameConfirmedCount: number;
-  gameDeadlineIso: string | null;
-  /** true quando o jogador está convocado para o próximo jogo */
-  gameCalledUp?: boolean;
+  /** Todos os jogos da semana do próximo jogo */
+  games: GameData[];
   /** true quando o jogador não tem perfil ligado (não mostra botões de RSVP) */
   noPlayerProfile: boolean;
 }
@@ -364,28 +365,25 @@ export function MinhaAreaTop({
   trainingAnswer,
   trainingConfirmedCount,
   trainingDeadlineIso,
-  gameData,
-  gameAnswer,
-  gameConfirmedCount,
-  gameDeadlineIso,
-  gameCalledUp = false,
+  games,
   noPlayerProfile,
 }: Props) {
   const [tAnswer, setTAnswer] = useState<Answer | null>(trainingAnswer);
-  const [gAnswer, setGAnswer] = useState<Answer | null>(gameAnswer);
+  const [gAnswers, setGAnswers] = useState<Record<string, Answer | null>>(
+    () => Object.fromEntries(games.map((g) => [g.id, g.answer])),
+  );
   const { update: updatePending } = usePlayerPending();
 
-  const pending =
-    (training     && tAnswer == null ? 1 : 0) +
-    (gameData     && gAnswer == null ? 1 : 0);
+  const pendingGames = games.filter((g) => gAnswers[g.id] == null).length;
+  const pending = (training && tAnswer == null ? 1 : 0) + pendingGames;
 
   // Sincroniza o contexto de pendentes (para dots na sidebar)
   useEffect(() => {
     updatePending({
       training: !!(training && tAnswer == null),
-      game:     !!(gameData && gAnswer == null),
+      game:     pendingGames > 0,
     });
-  }, [tAnswer, gAnswer, training, gameData, updatePending]);
+  }, [tAnswer, pendingGames, training, updatePending]);
 
   const dateStr = todayLabel();
 
@@ -396,9 +394,6 @@ export function MinhaAreaTop({
   const trainingDateLine = training
     ? fmtDateShort(training.date) + (training.start_time ? " · " + training.start_time.slice(0, 5) : "")
     : null;
-
-  const gTitle    = gameData ? gameCardTitle(gameData)    : null;
-  const gDateLine = gameData ? gameDateLine(gameData)     : null;
 
   return (
     <div style={{ marginBottom: "24px" }}>
@@ -429,18 +424,18 @@ export function MinhaAreaTop({
         </span>
       </h1>
 
-      {/* Aviso de convocatória para o próximo jogo */}
-      {gameCalledUp && gameData && gTitle && (
-        <div style={{ marginBottom: "20px" }}>
+      {/* Aviso de convocatória por jogo */}
+      {games.filter((g) => g.calledUp).map((g) => (
+        <div key={g.id} style={{ marginBottom: "20px" }}>
           <CallupNotice
-            gameTitle={gTitle}
-            eventDate={gameData.event_date}
-            eventTime={gameData.event_time}
-            location={gameData.location}
-            href={`/player/meus-jogos/${gameData.id}`}
+            gameTitle={gameCardTitle(g)}
+            eventDate={g.event_date}
+            eventTime={g.event_time}
+            location={g.location}
+            href={`/player/meus-jogos/${g.id}`}
           />
         </div>
-      )}
+      ))}
 
       {/* Grelha de cartões */}
       <div
@@ -479,24 +474,26 @@ export function MinhaAreaTop({
           </div>
         )}
 
-        {/* Cartão jogo */}
-        {gameData && gTitle && gDateLine && gameDeadlineIso ? (
+        {/* Um cartão por cada jogo da semana */}
+        {games.map((g, i) => (
           <EventCard
+            key={g.id}
             kind="game"
-            eventId={gameData.id}
-            label="PRÓXIMO JOGO"
-            titleText={gTitle}
-            dateLine={gDateLine}
-            location={gameData.location}
-            confirmedCount={gameConfirmedCount}
-            answer={gAnswer}
-            deadlineIso={gameDeadlineIso}
+            eventId={g.id}
+            label={games.length > 1 ? `JOGO ${i + 1} DE ${games.length}` : "PRÓXIMO JOGO"}
+            titleText={gameCardTitle(g)}
+            dateLine={gameDateLine(g)}
+            location={g.location}
+            confirmedCount={g.confirmedCount}
+            answer={gAnswers[g.id] ?? null}
+            deadlineIso={g.deadlineIso}
             noPlayerProfile={noPlayerProfile}
-            detailHref={`/player/meus-jogos/${gameData.id}`}
-            onAnswer={setGAnswer}
-            calledUp={gameCalledUp}
+            detailHref={`/player/meus-jogos/${g.id}`}
+            onAnswer={(v) => setGAnswers((prev) => ({ ...prev, [g.id]: v }))}
+            calledUp={g.calledUp}
           />
-        ) : (
+        ))}
+        {games.length === 0 && (
           <div style={{ ...CARD_STYLE }}>
             <div style={{ background: "#1A1612", padding: "10px 16px" }}>
               <span style={{ ...MONO, fontSize: "10px", color: "#F97316" }}>PRÓXIMO JOGO</span>
