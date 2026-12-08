@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Barlow_Condensed, IBM_Plex_Mono } from "next/font/google";
 import { CompNav } from "@/components/competitions/comp-nav";
 import { LigaHeaderButtons } from "@/components/liga/liga-header-buttons";
+import { LigaBackButton } from "@/components/liga/liga-back-button";
 import { LigaTracker } from "@/components/liga/liga-tracker";
 import { LigaPwa } from "@/components/liga/pwa/liga-pwa";
 
@@ -96,6 +97,8 @@ export default function LigaInatelLayout({ children }: { children: React.ReactNo
             minHeight: "52px",
           }}
         >
+          <LigaBackButton />
+
           {/* Logo */}
           <Link
             href="/liga-inatel"
@@ -166,6 +169,16 @@ export default function LigaInatelLayout({ children }: { children: React.ReactNo
         }
         .liga-cta-btn:hover { background: #FB8A3C; }
         .liga-cta-compact { padding: 6px 10px; font-size: 11px; }
+
+        /* ── Botão voltar ── */
+        .liga-back {
+          display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0;
+          align-self: center; min-height: 44px; margin: 0 -6px 0 -6px; padding: 0;
+          background: none; border: none; cursor: pointer; color: #F97316;
+          font-family: var(--font-bc-heavy, var(--font-barlow-condensed, sans-serif));
+          font-weight: 800; font-size: 12px; letter-spacing: 0.07em; text-transform: uppercase;
+        }
+        .liga-back:focus-visible { outline: 2px solid #F97316; outline-offset: 2px; border-radius: 4px; }
 
         /* ── Header layout ── */
         .liga-nav-wrap { flex: 1; overflow: hidden; }
