@@ -23,6 +23,7 @@ type AdminNoticia = {
   image_error_type: string | null;
   image_seed: number | null;
   published_at: string | null; is_published: boolean;
+  display_date: string | null;
   home_team_name: string | null; away_team_name: string | null;
   game_id: string | null;
 };
@@ -1737,7 +1738,7 @@ export default function LigaAdminPage() {
                         </span>
                       )}
                       <span style={{ fontSize: "10px", color: "#8C837A" }}>
-                        {n.published_at ? new Date(n.published_at).toLocaleDateString("pt-PT") : "—"}
+                        {n.display_date ? new Date(n.display_date).toLocaleDateString("pt-PT") : "—"}
                         {n.home_team_name ? ` · ${n.home_team_name} vs ${n.away_team_name}` : ""}
                       </span>
                     </div>

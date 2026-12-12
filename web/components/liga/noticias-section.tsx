@@ -153,7 +153,7 @@ export function NoticiasSection({ noticias }: { noticias: NoticiaPublic[] }) {
                   margin: "0 0 8px",
                 }}
               >
-                Liga INATEL · {fmtDate(n.published_at ?? n.created_at)}
+                Liga INATEL · {fmtDate(n.display_date ?? n.created_at)}
               </p>
 
               {/* Título */}

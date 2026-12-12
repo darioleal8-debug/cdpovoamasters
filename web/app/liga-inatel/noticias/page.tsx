@@ -1,3 +1,4 @@
+import { withGameDates } from "@/lib/liga/news-date";
 import Link from "next/link";
 import Image from "next/image";
 import { createPublicClient } from "@/lib/supabase/public";
@@ -36,6 +37,8 @@ interface Article {
   title: string;
   excerpt: string;
   published_at: string | null;
+  display_date: string | null;
+  game_id: string | null;
   cover_image_url: string | null;
   is_featured: boolean;
 }
@@ -44,13 +47,13 @@ export default async function LigaNoticiasPage() {
   const supabase = createPublicClient();
   const { data } = await supabase
     .from("news")
-    .select("id, slug, title, excerpt, published_at, cover_image_url, is_featured")
+    .select("id, slug, title, excerpt, game_id, published_at, cover_image_url, is_featured")
     .eq("category", "Liga INATEL")
     .eq("is_published", true)
     .order("published_at", { ascending: false })
-    .limit(40);
+    .limit(500);
 
-  const articles: Article[] = data ?? [];
+  const articles: Article[] = (await withGameDates(data ?? [])).slice(0, 40);
   const featured = articles.find((a) => a.is_featured) ?? articles[0] ?? null;
   const rest = articles.filter((a) => a.id !== featured?.id);
 
@@ -186,7 +189,7 @@ export default async function LigaNoticiasPage() {
                   margin: "20px 0 0",
                 }}
               >
-                {fmtDate(featured.published_at)} · Ler artigo →
+                {fmtDate(featured.display_date)} · Ler artigo →
               </p>
             </div>
             {/* Imagem */}
@@ -306,7 +309,7 @@ export default async function LigaNoticiasPage() {
                         margin: "0 0 8px",
                       }}
                     >
-                      {fmtDate(article.published_at)}
+                      {fmtDate(article.display_date)}
                     </p>
                     <h3
                       style={{

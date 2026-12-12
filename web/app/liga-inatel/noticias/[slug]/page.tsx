@@ -1,3 +1,4 @@
+import { withGameDates } from "@/lib/liga/news-date";
 import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
@@ -92,13 +93,13 @@ async function getRelated(currentId: string, limit = 3) {
   const supabase = createPublicClient();
   const { data } = await supabase
     .from("news")
-    .select("id, slug, title, cover_image_url, published_at")
+    .select("id, slug, title, cover_image_url, game_id, published_at")
     .eq("category", "Liga INATEL")
     .eq("is_published", true)
     .neq("id", currentId)
     .order("published_at", { ascending: false })
-    .limit(limit);
-  return data ?? [];
+    .limit(500);
+  return (await withGameDates(data ?? [])).slice(0, limit);
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -146,6 +147,7 @@ export default async function LigaNoticiaDetailPage({ params }: Props) {
   const { slug } = await params;
   const article = await getArticle(slug);
   if (!article) notFound();
+  const [{ display_date: displayDate }] = await withGameDates([article]);
 
   const [bodyHtml, related, galleryPhotos, periods, rawPlayerStats, gameResult] = await Promise.all([
     Promise.resolve(markdownToHtml(article.body)),
@@ -217,7 +219,7 @@ export default async function LigaNoticiaDetailPage({ params }: Props) {
               margin: "0 0 14px",
             }}
           >
-            Liga INATEL · {fmtDate(article.published_at)}
+            Liga INATEL · {fmtDate(displayDate)}
           </p>
           <h1
             style={{

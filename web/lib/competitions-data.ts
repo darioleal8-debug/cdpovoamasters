@@ -1,3 +1,4 @@
+import { withGameDates } from "@/lib/liga/news-date";
 import { loadTeamRoster, type RosterPlayer } from "@/lib/liga/roster";
 import { resolveScope, NO_CLUB } from "@/lib/supabase/club-scope";
 import { leagueTeamNameForClub } from "@/lib/auth/club";
@@ -449,6 +450,8 @@ export type NoticiaPublic = {
   away_team_name: string | null;
   published_at: string | null;
   created_at: string;
+  /** Data do jogo; data de publicação se a notícia não tiver jogo. */
+  display_date: string | null;
 };
 
 export async function getLatestNoticias(limit = 4): Promise<NoticiaPublic[]> {
@@ -460,6 +463,8 @@ export async function getLatestNoticias(limit = 4): Promise<NoticiaPublic[]> {
     .eq("category", "Liga INATEL")
     .eq("is_published", true)
     .order("published_at", { ascending: false })
-    .limit(limit);
-  return (data ?? []) as NoticiaPublic[];
+    .limit(500);
+  // A ordem é pela data do jogo, por isso o corte faz-se depois de ordenar
+  const dated = await withGameDates((data ?? []) as Omit<NoticiaPublic, "display_date">[]);
+  return dated.slice(0, limit);
 }

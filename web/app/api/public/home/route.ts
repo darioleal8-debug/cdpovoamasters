@@ -61,7 +61,7 @@ async function getPublicLeagues(): Promise<PublicLeague[]> {
         if (c.slug === "liga-inatel") {
           const [latest] = await getLatestNoticias(1);
           if (latest) {
-            const when = latest.published_at ?? latest.created_at;
+            const when = latest.display_date ?? latest.created_at;
             lastActivityLabel = `${latest.title} · ${relativeTime(when)}`;
           }
         }
