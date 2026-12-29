@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { periodLabel } from "@/lib/stats/terminology";
 import { formatMinutes } from "@/lib/live/minutes";
 import type { GameSession, PlayByPlay, PlayEventType } from "@/types/database";
 import type { PlayerWithUser } from "@/types/database";
@@ -112,7 +113,7 @@ export function Layout1c({
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <div>
               <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase" }}>PÓVOA · PTS</div>
-              <div style={{ fontSize: 10, color: "var(--muted)" }}>OPP. REB {awayRebOff + awayRebDef} · FOULS {awayFouls}/5</div>
+              <div style={{ fontSize: 10, color: "var(--muted)" }}>REB ADV. {awayRebOff + awayRebDef} · FALTAS {awayFouls}/5</div>
             </div>
             <span style={{ fontFamily: MONO, fontSize: 42, fontWeight: 700, color: "var(--text)" }}>{session.home_score}</span>
             <span style={{ fontFamily: MONO, fontSize: 24, color: "var(--muted)" }}>:</span>
@@ -120,7 +121,7 @@ export function Layout1c({
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
-            <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase" }}>PERIOD {session.current_period}</span>
+            <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase" }}>{periodLabel(session.current_period)}</span>
             <span style={{ fontFamily: MONO, fontSize: 36, fontWeight: 700, color: "var(--text)" }}>{formatClock(clockSecs)}</span>
           </div>
 
@@ -134,7 +135,7 @@ export function Layout1c({
           <div style={{ flex: 1 }} />
           <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-end" }}>
             <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: homeFouls >= 4 ? "var(--danger)" : "var(--muted)", textTransform: "uppercase" }}>
-              TEAM FOULS {homeFouls}/5{homeFouls >= BONUS_THRESHOLD && <span style={{ marginLeft: 6, padding: "1px 6px", borderRadius: 999, background: "var(--danger)", color: "white", fontSize: 9 }}>BONUS</span>}
+              FALTAS DE EQUIPA {homeFouls}/5{homeFouls >= BONUS_THRESHOLD && <span style={{ marginLeft: 6, padding: "1px 6px", borderRadius: 999, background: "var(--danger)", color: "white", fontSize: 9 }}>BONUS</span>}
             </span>
             <Pips count={homeFouls} />
           </div>
@@ -142,25 +143,21 @@ export function Layout1c({
       </div>
 
       {/* Opponent bar */}
-      <div style={{ background: "var(--panel)", border: "1px solid var(--line)", borderRadius: 16, padding: "12px 18px" }}>
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", gap: 16 }}>
-          <div style={{ minWidth: 160 }}>
-            <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: "0.08em", color: "var(--text)" }}>ADVERSÁRIO · PTS</div>
-            <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>{session.away_score} in game · no individual tracking</div>
-          </div>
+      <div style={{ background: "var(--panel)", border: "1px solid var(--line)", borderRadius: 16, padding: "10px 16px" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", gap: 14 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase" }}>PONTOS</span>
+            <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase" }}>PONTOS DO ADVERSÁRIO</span>
             <div style={{ display: "flex", gap: 6 }}>
               {([1,2,3] as const).map(pts => (
                 <button key={pts} onClick={() => onRecordOpponentPoints(pts)} disabled={recording}
-                  style={{ width: 48, height: 46, borderRadius: 10, border: "1px solid var(--line)", background: "var(--chip)", color: "var(--text)", fontFamily: SANS, fontWeight: 800, fontSize: 13, cursor: "pointer" }}>
+                  style={{ width: 48, height: 44, borderRadius: 10, border: "1px solid var(--line)", background: "var(--chip)", color: "var(--text)", fontFamily: SANS, fontWeight: 800, fontSize: 13, cursor: "pointer" }}>
                   +{pts}
                 </button>
               ))}
               {([1,2,3] as const).map(pts => (
                 <button key={`miss${pts}`} onClick={() => onRecordOpponentMiss(pts)} disabled={recording}
                   title={`Adversário falhou ${pts === 1 ? "lance livre (FT)" : `${pts}PT`}`}
-                  style={{ width: 48, height: 46, borderRadius: 10, border: "1px solid var(--danger, #dc2626)", background: "var(--dangerSoft, transparent)", color: "var(--danger, #dc2626)", fontFamily: SANS, fontWeight: 800, fontSize: 13, cursor: "pointer" }}>
+                  style={{ width: 48, height: 44, borderRadius: 10, border: "1px solid var(--danger, #dc2626)", background: "var(--dangerSoft, transparent)", color: "var(--danger, #dc2626)", fontFamily: SANS, fontWeight: 800, fontSize: 13, cursor: "pointer" }}>
                   ✕{pts}
                 </button>
               ))}
@@ -171,7 +168,7 @@ export function Layout1c({
             <div style={{ display: "flex", gap: 6 }}>
               {(["reb_off","reb_def"] as const).map((t, i) => (
                 <button key={t} onClick={() => onRecordOpponentReb(t)} disabled={recording}
-                  style={{ padding: "0 12px", height: 46, borderRadius: 10, border: "1px solid var(--line)", background: "var(--chip)", color: "var(--text)", fontFamily: SANS, fontWeight: 800, fontSize: 13, cursor: "pointer" }}>
+                  style={{ padding: "0 12px", height: 44, borderRadius: 10, border: "1px solid var(--line)", background: "var(--chip)", color: "var(--text)", fontFamily: SANS, fontWeight: 800, fontSize: 13, cursor: "pointer" }}>
                   {["OFF. REB","DEF. REB"][i]}
                 </button>
               ))}
@@ -180,7 +177,7 @@ export function Layout1c({
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase" }}>TURNOVERS</span>
             <button onClick={() => onRecordOpponentTurnover()} disabled={recording}
-              style={{ padding: "0 12px", height: 46, borderRadius: 10, border: "1px solid var(--line)", background: "var(--chip)", color: "var(--text)", fontFamily: SANS, fontWeight: 800, fontSize: 13, cursor: "pointer" }}>
+              style={{ padding: "0 12px", height: 44, borderRadius: 10, border: "1px solid var(--line)", background: "var(--chip)", color: "var(--text)", fontFamily: SANS, fontWeight: 800, fontSize: 13, cursor: "pointer" }}>
               TURNOVER ({awayTurnovers})
             </button>
           </div>
@@ -189,18 +186,11 @@ export function Layout1c({
             <div style={{ display: "flex", gap: 6 }}>
               {(["foul_def","foul_of","foul_tec","foul_anti"] as FoulType[]).map((t, i) => (
                 <button key={t} onClick={() => onRecordOpponentFoul(t)} disabled={recording}
-                  style={{ padding: "0 12px", height: 46, borderRadius: 10, border: "1px solid var(--danger)", background: "var(--dangerSoft)", color: "var(--danger)", fontFamily: SANS, fontWeight: 800, fontSize: 13, cursor: "pointer" }}>
-                  {["DEFENSIVA","OFENSIVA","TÉCNICA","ANTIDESP."][i]}
+                  style={{ padding: "0 12px", height: 44, borderRadius: 10, border: "1px solid var(--danger)", background: "var(--dangerSoft)", color: "var(--danger)", fontFamily: SANS, fontWeight: 800, fontSize: 13, cursor: "pointer" }}>
+                  {["DEF.","OF.","TÉC.","ANTI."][i]}
                 </button>
               ))}
             </div>
-          </div>
-          <div style={{ flex: 1 }} />
-          <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-end" }}>
-            <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: awayFouls >= 4 ? "var(--danger)" : "var(--muted)", textTransform: "uppercase" }}>
-              TEAM FOULS {awayFouls}/5{awayFouls >= BONUS_THRESHOLD && <span style={{ marginLeft: 6, padding: "1px 6px", borderRadius: 999, background: "var(--danger)", color: "white", fontSize: 9 }}>BONUS</span>}
-            </span>
-            <Pips count={awayFouls} />
           </div>
         </div>
       </div>
@@ -208,7 +198,7 @@ export function Layout1c({
       {/* Foul type selector */}
       <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
         <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase", whiteSpace: "nowrap" }}>
-          FOUL TYPE TO RECORD
+          FALTA A REGISTAR
         </span>
         {FOUL_SEL_OPTIONS.map((f) => (
           <button key={f.id} onClick={() => setFoulSel(f.id)}
@@ -230,7 +220,7 @@ export function Layout1c({
         {/* Header */}
         <div style={{
           display: "grid",
-          gridTemplateColumns: "196px repeat(3, 0.85fr) 1.5fr 0.95fr 0.95fr 0.95fr 70px",
+          gridTemplateColumns: "minmax(140px, 210px) repeat(3, minmax(0, 0.85fr)) minmax(0, 1.5fr) repeat(3, minmax(0, 0.95fr)) 48px",
           gap: 8, padding: "0 8px 6px 8px",
           fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)",
           textTransform: "uppercase", fontFamily: SANS, minWidth: 900,
@@ -241,8 +231,8 @@ export function Layout1c({
           <span style={{ textAlign: "center" }}>3 PONTOS</span>
           <span style={{ textAlign: "center" }}>FALHADOS 1/2/3</span>
           <span style={{ textAlign: "center" }}>REBOUND</span>
-          <span style={{ textAlign: "center" }}>ASSISTS</span>
-          <span style={{ textAlign: "center" }}>FOUL {FOUL_SEL_OPTIONS.find(f => f.id === foulSel)?.label}</span>
+          <span style={{ textAlign: "center" }}>AST</span>
+          <span style={{ textAlign: "center" }}>FALTA {FOUL_SEL_OPTIONS.find(f => f.id === foulSel)?.label}</span>
           <span style={{ textAlign: "right" }}>TOTAL</span>
         </div>
 
@@ -257,36 +247,36 @@ export function Layout1c({
 
             const rowStyle: React.CSSProperties = {
               display: "grid",
-              gridTemplateColumns: "196px repeat(3, 0.85fr) 1.5fr 0.95fr 0.95fr 0.95fr 70px",
-              gap: 8, padding: "8px", borderRadius: 14, alignItems: "center",
+              gridTemplateColumns: "minmax(140px, 210px) repeat(3, minmax(0, 0.85fr)) minmax(0, 1.5fr) repeat(3, minmax(0, 0.95fr)) 48px",
+              gap: 8, padding: "4px 8px", borderRadius: 14, alignItems: "center",
               background: isOnCourt ? "var(--panel)" : "transparent",
               border: isOnCourt ? "1px solid var(--line)" : "1px dashed var(--line)",
               opacity: isOnCourt ? 1 : 0.72,
             };
 
             const accentCellBtn: React.CSSProperties = {
-              height: 52, borderRadius: 10, border: "1px solid var(--accent)",
+              height: 44, borderRadius: 10, border: "1px solid var(--accent)",
               background: "var(--accentSoft)", color: "var(--accent)",
               fontFamily: SANS, fontSize: 17, fontWeight: 800,
               cursor: "pointer", width: "100%",
             };
 
             const missCellBtn: React.CSSProperties = {
-              height: 52, borderRadius: 10, border: "1px solid var(--line)",
+              height: 44, borderRadius: 10, border: "1px solid var(--line)",
               background: "var(--chip)", color: "var(--text)",
               fontFamily: SANS, fontSize: 14, fontWeight: 700,
               cursor: "pointer", flex: 1,
             };
 
             const dangerCellBtn: React.CSSProperties = {
-              height: 52, borderRadius: 10, border: "1px solid var(--danger)",
+              height: 44, borderRadius: 10, border: "1px solid var(--danger)",
               background: "var(--dangerSoft)", color: "var(--danger)",
               fontFamily: SANS, fontSize: 14, fontWeight: 800,
               cursor: "pointer", width: "100%",
             };
 
             const neutralCellBtn: React.CSSProperties = {
-              height: 52, borderRadius: 10, border: "1px solid var(--line)",
+              height: 44, borderRadius: 10, border: "1px solid var(--line)",
               background: "var(--chip)", color: "var(--text)",
               fontFamily: SANS, fontSize: 13, fontWeight: 700,
               cursor: "pointer", width: "100%",
@@ -296,8 +286,8 @@ export function Layout1c({
             return (
               <div key={player.user_id} style={rowStyle}>
                 {/* Player cell */}
-                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                  <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                  <div style={{ display: "flex", alignItems: "baseline", gap: 6, flex: 1, minWidth: 0 }}>
                     <span style={{ fontFamily: MONO, fontSize: 22, fontWeight: 700, color: "var(--muted)" }}>
                       #{player.jersey_number ?? "–"}
                     </span>
@@ -306,7 +296,7 @@ export function Layout1c({
                     </span>
                     {fouls >= FOUL_OUT_LIMIT && (
                       <span style={{ fontSize: 9, fontWeight: 800, color: "white", background: "var(--danger)", borderRadius: 999, padding: "1px 7px" }}>
-                        ⚠ OUT
+                        ⚠ 5 FALTAS
                       </span>
                     )}
                     <span style={{ fontFamily: MONO, fontSize: 12, fontWeight: 700, color: "var(--muted)", marginLeft: "auto" }} title="Tempo jogado">

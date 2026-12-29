@@ -50,7 +50,7 @@ export function PeriodBar({ period, homeScore, awayScore, onNextPeriod, onFinish
   const chips = Array.from({ length: total }, (_, i) => i + 1);
 
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: compact ? 6 : 10, flexShrink: 0 }}>
+    <div style={{ display: "flex", alignItems: "center", gap: compact ? 6 : 10, flexShrink: 0, flexWrap: "wrap" }}>
       {!compact && (
         <div role="group" aria-label="Períodos" style={{ display: "flex", gap: 4 }}>
           {chips.map((n) => {
