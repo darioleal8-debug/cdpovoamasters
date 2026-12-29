@@ -3,7 +3,7 @@
 const REGULATION_PERIODS = 4;
 
 function shortLabel(n: number): string {
-  if (n <= REGULATION_PERIODS) return `P${n}`;
+  if (n <= REGULATION_PERIODS) return `Q${n}`;
   return n - REGULATION_PERIODS === 1 ? "OT" : `OT${n - REGULATION_PERIODS}`;
 }
 
@@ -20,7 +20,7 @@ interface PeriodBarProps {
 
 /**
  * Períodos visíveis (P1 P2 P3 P4 OT), botão explícito de fim de período e
- * botão "Finish game" sempre disponível — em qualquer período e estado do relógio.
+ * botão "Terminar jogo" sempre disponível — em qualquer período e estado do relógio.
  */
 export function PeriodBar({ period, homeScore, awayScore, onNextPeriod, onFinish, disabled, compact }: PeriodBarProps) {
   const tied = homeScore === awayScore;
@@ -52,7 +52,7 @@ export function PeriodBar({ period, homeScore, awayScore, onNextPeriod, onFinish
   return (
     <div style={{ display: "flex", alignItems: "center", gap: compact ? 6 : 10, flexShrink: 0 }}>
       {!compact && (
-        <div role="group" aria-label="Periods" style={{ display: "flex", gap: 4 }}>
+        <div role="group" aria-label="Períodos" style={{ display: "flex", gap: 4 }}>
           {chips.map((n) => {
             const current = n === period;
             return (
@@ -77,13 +77,13 @@ export function PeriodBar({ period, homeScore, awayScore, onNextPeriod, onFinish
       )}
       {!finishOnly && (
         <button type="button" onClick={onNextPeriod} disabled={disabled} style={btn(false)}
-          title={`End period ${period} and go to ${nextLabel}`}>
-          {compact ? `→ ${nextLabel}` : `End ${shortLabel(period)} → ${nextLabel}`}
+          title={`Fechar o ${shortLabel(period)} e passar ao ${nextLabel}`}>
+          {compact ? `→ ${nextLabel}` : `Fechar ${shortLabel(period)} → ${nextLabel}`}
         </button>
       )}
       <button type="button" onClick={onFinish} disabled={disabled} style={btn(finishOnly, !finishOnly)}
-        title="Finish the game and confirm the final score">
-        {compact ? "🏁" : "🏁 Finish game"}
+        title="Terminar o jogo e confirmar o resultado final">
+        {compact ? "🏁" : "🏁 Terminar jogo"}
       </button>
     </div>
   );

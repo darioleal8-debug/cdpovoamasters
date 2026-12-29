@@ -115,7 +115,7 @@ export interface TimeoutCounts {
   home: number;
   away: number;
   max: number;
-  /** "1st half" | "2nd half" | "OT" */
+  /** "1.ª parte" | "2.ª parte" | "OT" */
   label: string;
 }
 
@@ -132,7 +132,7 @@ export function deriveTimeouts(plays: { period: number; event_type: string; is_h
     if (p.is_home_team) home++; else away++;
   }
   const max = inFirstHalf ? TIMEOUTS_FIRST_HALF : inSecondHalf ? TIMEOUTS_SECOND_HALF : TIMEOUTS_OVERTIME;
-  const label = inFirstHalf ? "1st half" : inSecondHalf ? "2nd half" : "OT";
+  const label = inFirstHalf ? "1.ª parte" : inSecondHalf ? "2.ª parte" : "OT";
   return { home, away, max, label };
 }
 

@@ -1,4 +1,7 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
+
+// "server-only" só existe no build do Next; no Vitest o import falhava e este ficheiro ficava vermelho.
+vi.mock("server-only", () => ({}));
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { AiProStatsSchema, aiToProStats, rowToStatLine, teamStat, toSeconds, proFinal, type ProStatsData } from "./pro-stats-schema";

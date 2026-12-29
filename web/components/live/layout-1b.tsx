@@ -57,11 +57,11 @@ const ACTIONS: ActionDef[] = [
   { event: "steal",       label: "STEAL",        sub: "",                   style: "neutral" },
   { event: "turnover",    label: "TURNOVER",sub: "",                   style: "neutral" },
   { event: "block",       label: "BLOCK",        sub: "",                   style: "neutral" },
-  { event: "foul_def",    label: "DEF.",      sub: "FOUL",              style: "danger"  },
-  { event: "foul_of",     label: "OFF.",       sub: "FOUL",              style: "danger"  },
-  { event: "foul_tec",    label: "TECHNICAL",      sub: "FOUL",              style: "danger"  },
-  { event: "foul_anti",   label: "UNSPORTS.",    sub: "FOUL",              style: "danger"  },
-  { event: "foul_drawn",  label: "DRAWN",      sub: "FOUL",              style: "neutral" },
+  { event: "foul_def",    label: "FALTA",      sub: "DEFENSIVA",              style: "danger"  },
+  { event: "foul_of",     label: "FALTA",       sub: "OFENSIVA",              style: "danger"  },
+  { event: "foul_tec",    label: "FALTA",      sub: "TÉCNICA",              style: "danger"  },
+  { event: "foul_anti",   label: "FALTA",    sub: "ANTIDESP.",              style: "danger"  },
+  { event: "foul_drawn",  label: "FALTA",      sub: "SOFRIDA",              style: "neutral" },
 ];
 
 function Pips({ count, max = 5 }: { count: number; max?: number }) {
@@ -169,7 +169,7 @@ export function Layout1b({
           {/* Clock controls */}
           <button onClick={running ? onStopClock : onStartClock}
             style={{ height: 64, minWidth: 150, padding: "0 28px", borderRadius: 12, border: "none", cursor: "pointer", fontFamily: SANS, fontSize: 22, fontWeight: 800, ...clockButtonColors(running) }}>
-            {running ? "■ Stop" : "▶ Start"}
+            {running ? "■ Parar" : "▶ Iniciar"}
           </button>
           <PeriodBar period={session.current_period} homeScore={session.home_score} awayScore={session.away_score}
             onNextPeriod={onNextPeriod} onFinish={onFinish} disabled={recording} />
@@ -198,11 +198,11 @@ export function Layout1b({
       <div style={{ background: "var(--panel)", border: "1px solid var(--line)", borderRadius: 16, padding: "12px 18px" }}>
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", gap: 16 }}>
           <div style={{ minWidth: 160 }}>
-            <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: "0.08em", color: "var(--text)" }}>OPPONENT · PTS</div>
+            <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: "0.08em", color: "var(--text)" }}>ADVERSÁRIO · PTS</div>
             <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>{session.away_score} in game · no individual tracking</div>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase" }}>POINTS</span>
+            <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase" }}>PONTOS</span>
             <div style={{ display: "flex", gap: 6 }}>
               {([1,2,3] as const).map(pts => (
                 <button key={pts} onClick={() => onRecordOpponentPoints(pts)} disabled={recording}
@@ -212,7 +212,7 @@ export function Layout1b({
               ))}
               {([1,2,3] as const).map(pts => (
                 <button key={`miss${pts}`} onClick={() => onRecordOpponentMiss(pts)} disabled={recording}
-                  title={`Opponent missed ${pts === 1 ? "free throw" : `${pts}PT`}`}
+                  title={`Adversário falhou ${pts === 1 ? "lance livre (FT)" : `${pts}PT`}`}
                   style={{ width: 48, height: 46, borderRadius: 10, border: "1px solid var(--danger, #dc2626)", background: "var(--dangerSoft, transparent)", color: "var(--danger, #dc2626)", fontFamily: SANS, fontWeight: 800, fontSize: 13, cursor: "pointer" }}>
                   ✕{pts}
                 </button>
@@ -238,12 +238,12 @@ export function Layout1b({
             </button>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase" }}>OPPONENT FOULS</span>
+            <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase" }}>FALTAS DO ADVERSÁRIO</span>
             <div style={{ display: "flex", gap: 6 }}>
               {(["foul_def","foul_of","foul_tec","foul_anti"] as FoulType[]).map((t, i) => (
                 <button key={t} onClick={() => onRecordOpponentFoul(t)} disabled={recording}
                   style={{ padding: "0 12px", height: 46, borderRadius: 10, border: "1px solid var(--danger)", background: "var(--dangerSoft)", color: "var(--danger)", fontFamily: SANS, fontWeight: 800, fontSize: 13, cursor: "pointer" }}>
-                  {["DEFENSIVE","OFFENSIVE","TECHNICAL","UNSPORTS."][i]}
+                  {["DEFENSIVA","OFENSIVA","TÉCNICA","ANTIDESP."][i]}
                 </button>
               ))}
             </div>
@@ -293,7 +293,7 @@ export function Layout1b({
         <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase", marginBottom: 8 }}>
           2 · WHICH PLAYER?{" "}
           <span style={{ fontWeight: 600, textTransform: "none", letterSpacing: 0 }}>
-            {selectedAction ? "" : "Choose an action above first"}
+            {selectedAction ? "" : "Escolhe primeiro uma ação em cima"}
           </span>
         </div>
         <div style={{ display: "flex", gap: 10, overflowX: "auto", paddingBottom: 4 }}>
@@ -321,11 +321,11 @@ export function Layout1b({
                 </span>
                 {fouls >= FOUL_OUT_LIMIT && (
                   <span style={{ fontSize: 9, fontWeight: 800, color: "white", background: "var(--danger)", borderRadius: 999, padding: "1px 7px" }}>
-                    ⚠ FOULED OUT
+                    ⚠ 5 FALTAS · FORA
                   </span>
                 )}
                 <span style={{ fontSize: 11, color: "var(--muted)" }}>{pts} pts · {reb} res</span>
-                <span style={{ fontFamily: MONO, fontSize: 12, fontWeight: 700, color: "var(--text)" }} title="Time played">⏱ {formatMinutes(stats?.secs_played)}</span>
+                <span style={{ fontFamily: MONO, fontSize: 12, fontWeight: 700, color: "var(--text)" }} title="Tempo jogado">⏱ {formatMinutes(stats?.secs_played)}</span>
                 <div style={{ display: "flex", gap: 3 }}>
                   {[1,2,3,4,5].map(i => (
                     <span key={i} style={{
@@ -342,7 +342,7 @@ export function Layout1b({
         {/* Bench */}
         {bench.length > 0 && (
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10, flexWrap: "wrap" }}>
-            <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase" }}>BENCH</span>
+            <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase" }}>BANCO</span>
             {bench.map((player) => {
               const stats = getStats(player.user_id);
               const isPendingIn = pendingIn === player.user_id;
@@ -358,7 +358,7 @@ export function Layout1b({
               );
             })}
             <span style={{ fontSize: 11, color: "var(--muted)", marginLeft: "auto" }}>
-              Tap a bench player to bring them in
+              Toca num jogador do banco para o pôr em campo
             </span>
           </div>
         )}
@@ -370,7 +370,7 @@ export function Layout1b({
           <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase" }}>
             LOGGED · {plays.length} plays
           </span>
-          <span style={{ fontSize: 11, color: "var(--muted)" }}>Tap × to undo any play</span>
+          <span style={{ fontSize: 11, color: "var(--muted)" }}>Toca no × para anular qualquer jogada</span>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           {plays.slice(0, 4).map((p) => {
@@ -381,7 +381,7 @@ export function Layout1b({
               <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 <span style={{ fontFamily: MONO, fontSize: 12, color: "var(--muted)", minWidth: 50 }}>{p.game_clock || "—"}</span>
                 <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text)", flex: 1 }}>
-                  {!p.is_home_team && <span style={{ color: "var(--muted)" }}>Opponent · </span>}
+                  {!p.is_home_team && <span style={{ color: "var(--muted)" }}>Adversário · </span>}
                   {player && <span>#{player.jersey_number} {liveName(player.user.name)} · </span>}
                   {label}
                 </span>

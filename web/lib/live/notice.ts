@@ -27,7 +27,7 @@ export const PLAY_LABEL: Record<string, string> = {
   "ft_made": "Free throw made", "ft_miss": "Free throw missed",
   rebound_off: "Offensive rebound", rebound_def: "Defensive rebound",
   assist: "Assist", steal: "Steal", block: "Block", turnover: "Turnover",
-  foul_committed: "Foul", foul_drawn: "Foul drawn", foul_def: "Defensive foul",
-  foul_of: "Offensive foul", foul_tec: "Technical foul", foul_anti: "Unsportsmanlike foul",
-  timeout: "Timeout",
+  foul_committed: "Falta", foul_drawn: "Falta sofrida", foul_def: "Falta defensiva",
+  foul_of: "Falta ofensiva", foul_tec: "Falta técnica", foul_anti: "Falta antidesportiva",
+  timeout: "Desconto de tempo",
 };

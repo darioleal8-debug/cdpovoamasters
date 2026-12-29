@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient as createServerClient, createUnscopedAdminClient } from "@/lib/supabase/server";
 import { getSeriesByTeamId, getLatestNoticias } from "@/lib/competitions-data";
+import { isHomeFromDescription } from "@/lib/games/home-away";
 
 export const runtime = "nodejs";
 // Cache de 10 minutos — dados públicos de resumo, não contêm dados privados
@@ -92,7 +93,7 @@ export async function GET() {
     // A tabela club_settings tem uma linha por clube.
     const { data: publicClubs } = await supabase
       .from("club_settings")
-      .select("id, club_name, logo_url, is_public, slug")
+      .select("id, club_id, club_name, logo_url, is_public, slug")
       .eq("is_public", true)
       .limit(10);
 
@@ -113,12 +114,14 @@ export async function GET() {
 
     // Inclui game_type do evento para excluir jogos de treino (friendly)
     // da contagem de vitórias/derrotas — apenas jogos oficiais contam.
-    const { data: recentGames } = await supabase
+    // Cliente de serviço: o anónimo não lê jogos terminados (RLS) e o resumo ficava a 0-0.
+    // Só saem daqui contagens e o último resultado de clubes públicos.
+    const { data: recentGames } = await (await createUnscopedAdminClient())
       .from("game_sessions")
-      .select("id, status, home_score, away_score, opponent_name, is_home_game, created_at, season_id, event:events(game_type)")
+      .select("id, club_id, status, home_score, away_score, opponent_name, created_at, season_id, event:events(game_type, description)")
       .in("status", ["finished"])
       .order("created_at", { ascending: false })
-      .limit(50);
+      .limit(200);
 
     // ── Épocas activas ─────────────────────────────────────────────────────
     const { data: seasons } = await supabase
@@ -136,6 +139,8 @@ export async function GET() {
       // Jogos desta época activa para este clube
       // Apenas jogos oficiais desta época activa — friendly não conta para W/L
       const games = (recentGames ?? []).filter((g) => {
+        // Só os jogos deste clube (antes somava os jogos de todos os clubes públicos)
+        if ((g as { club_id?: string | null }).club_id !== (club as { club_id?: string | null }).club_id) return false;
         if (!activeSeasonIds.has(g.season_id)) return false;
         const ev = Array.isArray(g.event) ? g.event[0] : g.event;
         if (ev && (ev as { game_type?: string }).game_type === "friendly") return false;
@@ -153,9 +158,11 @@ export async function GET() {
         lastActivityAt = lastGame.created_at;
         const won   = lastGame.home_score > lastGame.away_score;
         const score = `${lastGame.home_score}-${lastGame.away_score}`;
-        const loc   = lastGame.is_home_game ? "em casa" : "fora";
+        const lastEv = Array.isArray(lastGame.event) ? lastGame.event[0] : lastGame.event;
+        const isHome = isHomeFromDescription((lastEv as { description?: string | null } | null)?.description);
+        const loc   = isHome === null ? "" : isHome ? "em casa" : "fora";
         const ago   = relativeTime(lastGame.created_at);
-        lastActivityLabel = `${won ? "Venceu" : "Perdeu"} ${loc} ${score} ${ago}`;
+        lastActivityLabel = [won ? "Venceu" : "Perdeu", loc, score, ago].filter(Boolean).join(" ");
       }
 
       // Liga: campo não existe em club_settings — usa a liga pública ativa, se houver

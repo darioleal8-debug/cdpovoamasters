@@ -8,7 +8,8 @@ import { liveName } from "@/lib/live/player-name";
 
 const SANS = "var(--font-sans, system-ui, sans-serif)";
 const MONO = "var(--font-mono, ui-monospace, monospace)";
-const UNUNDOABLE = new Set<string>(); // every action can be undone
+// Fechar um período é definitivo (o tempo já foi distribuído); o início só se anula sozinho
+const UNUNDOABLE = new Set<string>(["period_end"]);
 
 interface Props {
   plays: PlayByPlay[];
@@ -62,29 +63,29 @@ export function PlayHistory({ plays, roster, recording, onUndoPlay, onClose }: P
       >
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 18px", borderBottom: "1px solid var(--line)" }}>
           <div>
-            <div style={{ fontSize: 16, fontWeight: 800 }}>Play history</div>
-            <div style={{ fontSize: 12, color: "var(--muted)" }}>{filtered.length} of {live.length} plays · tap UNDO to remove any play</div>
+            <div style={{ fontSize: 16, fontWeight: 800 }}>Histórico de jogadas</div>
+            <div style={{ fontSize: 12, color: "var(--muted)" }}>{filtered.length} de {live.length} jogadas · toca em Anular para retirar qualquer jogada</div>
           </div>
-          <button onClick={onClose} style={{ ...chip(false), padding: "8px 14px" }}>Close</button>
+          <button onClick={onClose} style={{ ...chip(false), padding: "8px 14px" }}>Fechar</button>
         </div>
 
         <div style={{ padding: "10px 18px", display: "flex", flexDirection: "column", gap: 8, borderBottom: "1px solid var(--line)" }}>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-            <button style={chip(period === "all")} onClick={() => setPeriod("all")}>All periods</button>
+            <button style={chip(period === "all")} onClick={() => setPeriod("all")}>Todos os períodos</button>
             {periods.map((n) => (
               <button key={n} style={chip(period === n)} onClick={() => setPeriod(n)}>{periodLabel(n)}</button>
             ))}
           </div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
-            <button style={chip(team === "all")} onClick={() => setTeam("all")}>Both teams</button>
-            <button style={chip(team === "home")} onClick={() => setTeam("home")}>Our team</button>
-            <button style={chip(team === "away")} onClick={() => setTeam("away")}>Opponent</button>
+            <button style={chip(team === "all")} onClick={() => setTeam("all")}>As duas equipas</button>
+            <button style={chip(team === "home")} onClick={() => setTeam("home")}>A nossa equipa</button>
+            <button style={chip(team === "away")} onClick={() => setTeam("away")}>Adversário</button>
             <select
               value={playerId}
               onChange={(e) => setPlayerId(e.target.value)}
               style={{ ...chip(false), background: "var(--bg)", marginLeft: "auto" }}
             >
-              <option value="all">All players</option>
+              <option value="all">Todos os jogadores</option>
               {roster.map((r) => (
                 <option key={r.user_id} value={r.user_id}>#{r.jersey_number} {r.user.name}</option>
               ))}
@@ -94,22 +95,22 @@ export function PlayHistory({ plays, roster, recording, onUndoPlay, onClose }: P
 
         <div style={{ overflowY: "auto", padding: "8px 18px 14px", display: "flex", flexDirection: "column", gap: 4 }}>
           {filtered.length === 0 && (
-            <div style={{ padding: 24, textAlign: "center", color: "var(--muted)", fontSize: 13 }}>No plays for this filter</div>
+            <div style={{ padding: 24, textAlign: "center", color: "var(--muted)", fontSize: 13 }}>Sem jogadas para este filtro</div>
           )}
           {filtered.map((p) => {
             const player = roster.find((r) => r.user_id === p.player_id);
             const assist = p.secondary_player_id ? roster.find((r) => r.user_id === p.secondary_player_id) : null;
-            const undoable = !UNUNDOABLE.has(p.event_type);
+            const undoable = !UNUNDOABLE.has(p.event_type) && !(p.event_type === "game_start" && live.length > 1);
             const asking = confirmId === String(p.id);
             return (
               <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 0", borderBottom: "1px solid var(--line)" }}>
                 <span style={{ fontFamily: MONO, fontSize: 11, color: "var(--muted)", minWidth: 28 }}>{periodLabel(p.period)}</span>
                 <span style={{ fontFamily: MONO, fontSize: 12, color: "var(--muted)", minWidth: 46 }}>{p.game_clock || "—"}</span>
                 <span style={{ flex: 1, fontSize: 13, fontWeight: 700 }}>
-                  {!p.is_home_team && <span style={{ color: "var(--muted)" }}>Opponent · </span>}
+                  {!p.is_home_team && <span style={{ color: "var(--muted)" }}>Adversário · </span>}
                   {player && <span>#{player.jersey_number} {liveName(player.user.name)} · </span>}
                   {EVENT_LABELS[p.event_type] ?? p.event_type}
-                  {isBlockedShot(p) && <span style={{ color: "var(--danger, #ef4444)" }}> · blocked</span>}
+                  {isBlockedShot(p) && <span style={{ color: "var(--danger, #ef4444)" }}> · BLK</span>}
                   {assist && <span style={{ color: "var(--muted)", fontWeight: 600 }}> (ast #{assist.jersey_number} {liveName(assist.user.name)})</span>}
                 </span>
                 <span style={{ fontFamily: MONO, fontSize: 11, color: "var(--muted)", minWidth: 52, textAlign: "right" }}>
@@ -122,18 +123,18 @@ export function PlayHistory({ plays, roster, recording, onUndoPlay, onClose }: P
                         disabled={recording}
                         onClick={async () => { await onUndoPlay(String(p.id)); setConfirmId(null); }}
                         style={{ ...chip(true), background: "var(--danger, #ef4444)", borderColor: "var(--danger, #ef4444)" }}
-                      >Confirm</button>
-                      <button onClick={() => setConfirmId(null)} style={chip(false)}>No</button>
+                      >Confirmar</button>
+                      <button onClick={() => setConfirmId(null)} style={chip(false)}>Não</button>
                     </span>
                   ) : (
                     <button
                       disabled={recording}
                       onClick={() => setConfirmId(String(p.id))}
                       style={{ ...chip(false), color: "var(--danger, #ef4444)", borderColor: "var(--danger, #ef4444)" }}
-                    >Undo</button>
+                    >Anular</button>
                   )
                 ) : (
-                  <span style={{ width: 62, fontSize: 10, color: "var(--muted)", textAlign: "center" }}>locked</span>
+                  <span style={{ width: 62, fontSize: 10, color: "var(--muted)", textAlign: "center" }}>🔒 fechado</span>
                 )}
               </div>
             );

@@ -23,10 +23,10 @@ const EVENT_LABELS: Record<string, string> = {
   "rebound_off": "OREB", "rebound_def": "DREB",
   "assist": "AST", "steal": "STL", "block": "BLK",
   "turnover": "TOV", "foul_committed": "PF",
-  "foul_def": "Defensive foul", "foul_of": "Offensive foul",
-  "foul_tec": "Technical foul", "foul_anti": "Unsportsmanlike foul",
+  "foul_def": "Falta defensiva", "foul_of": "Falta ofensiva",
+  "foul_tec": "Falta técnica", "foul_anti": "Falta antidesportiva",
   "foul_drawn": "PFD", "substitution_in": "Substituição",
-  "timeout": "Timeout", "game_start": "🏀 Início",
+  "timeout": "Desconto de tempo", "game_start": "🏀 Início",
   "period_end": "Fim Período", "game_end": "🏁 Fim Jogo",
 };
 

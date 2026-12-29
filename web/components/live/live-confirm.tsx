@@ -7,7 +7,7 @@ import { MONO, SANS } from "./tokens";
  * portalled to <body>, it stays visible when the live screen is in element full screen.
  */
 export function LiveConfirm({
-  open, title, message, confirmLabel, cancelLabel = "Cancel", onConfirm, onCancel,
+  open, title, message, confirmLabel, cancelLabel = "Cancelar", onConfirm, onCancel,
 }: {
   open: boolean;
   title: string;

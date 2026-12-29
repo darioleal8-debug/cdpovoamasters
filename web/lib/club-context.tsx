@@ -103,6 +103,11 @@ const ClubContext = createContext<ClubContextValue>({
   refresh:  () => {},
 });
 
+function hasAuthCookie(): boolean {
+  if (typeof document === "undefined") return false;
+  return document.cookie.split(";").some((c) => /^\s*sb-[^=]*-auth-token/.test(c));
+}
+
 // ─── Provider ─────────────────────────────────────────────
 
 export function ClubProvider({ children }: { children: ReactNode }) {
@@ -115,7 +120,10 @@ export function ClubProvider({ children }: { children: ReactNode }) {
       // Carregar configurações do clube + kits em paralelo
       const [settingsRes, kitsRes] = await Promise.all([
         fetch("/api/club-settings", { cache: "no-store" }),
-        fetch("/api/team-kits",     { cache: "no-store" }),
+        // Os equipamentos só existem com sessão; sem ela o pedido dava 401 em todas as páginas públicas
+        hasAuthCookie()
+          ? fetch("/api/team-kits", { cache: "no-store" })
+          : Promise.resolve(new Response("{}", { status: 200 })),
       ]);
 
       const settingsData = settingsRes.ok ? await settingsRes.json() : {};

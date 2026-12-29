@@ -80,8 +80,8 @@ export const LINE_TOLERANCE_M = 0.3;
 export const LINE_SNAP_MARGIN_M = 0.05;
 
 export const SHOT_SPOT_MESSAGES = {
-  inside_three_line: "A 3-pointer must be taken from behind the 3-point line.",
-  outside_two_area: "A 2-pointer must be taken from inside the 3-point line.",
+  inside_three_line: "Um 3PT tem de ser lançado de trás da linha de 3 pontos.",
+  outside_two_area: "Um 2PT tem de ser lançado de dentro da linha de 3 pontos.",
 } as const;
 
 export type ShotSpotResult =

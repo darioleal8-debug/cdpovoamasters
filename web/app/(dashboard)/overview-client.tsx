@@ -200,7 +200,7 @@ function DashboardHeader({ seasonName, metrics, showMetrics, view, onViewChange,
       <div>
         {/* suppressHydrationWarning: data formatada pode diferir entre servidor (UTC-4) e browser (UTC+1) */}
         <p
-          className="text-[12px] font-semibold capitalize"
+          className="text-[12px] font-semibold first-letter:uppercase"
           style={{ color: "var(--muted-text,#5A6478)" }}
           suppressHydrationWarning
         >
@@ -265,7 +265,7 @@ function TrainingConflictWarning({ seasonId }: { seasonId: string | null | undef
         <ul className="mt-1 space-y-1">
           {conflicts.map((c) => (
             <li key={c.training_id + c.game_id} className="text-xs" style={{ color: "#92400E" }}>
-              <span className="capitalize">{fmtDate(c.conflict_date)}</span>
+              <span className="inline-block first-letter:uppercase">{fmtDate(c.conflict_date)}</span>
               {" — "}
               <Link
                 href={`/treinos`}

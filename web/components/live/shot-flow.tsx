@@ -31,7 +31,7 @@ interface Props {
  * One screen shown after the scorer taps a shot button:
  *  - tap the court where the shot was taken. A 3PT is only accepted behind the 3-point line and a 2PT
  *    only inside it (the wrong area is hatched; taps just past the line are snapped to the right side);
- *  - for made 2PT / 3PT, tapping the assisting player (or "No assist") saves the shot.
+ *  - for made 2PT / 3PT, tapping the assisting player (or "Sem assistência") saves the shot.
  * Free throws use the fixed line spot and just need a confirmation.
  */
 export function ShotFlow({ shot, opponentName, roster, onCourt, saving, onConfirm, onCancel }: Props) {
@@ -86,7 +86,7 @@ export function ShotFlow({ shot, opponentName, roster, onCourt, saving, onConfir
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Shot location"
+      aria-label="Local do lançamento"
       style={{
         position: "fixed", inset: 0, zIndex: 300, display: "flex", alignItems: "center", justifyContent: "center",
         background: "rgba(0,0,0,0.6)", padding: 12, fontFamily: SANS,
@@ -103,10 +103,10 @@ export function ShotFlow({ shot, opponentName, roster, onCourt, saving, onConfir
         {/* Header */}
         <div style={{ flex: "1 1 100%", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase" }}>
-            Shot location
+            Local do lançamento
           </span>
           <span style={{ fontSize: 16, fontWeight: 800 }}>
-            {isOpp ? `Opponent${opponentName ? ` · ${opponentName}` : ""}` : shooter ? `#${shooter.jersey_number ?? "–"} ${shooter.user.name}` : "Player"} · {EVENT_TITLE[shot.event_type] ?? shot.event_type}
+            {isOpp ? `Adversário${opponentName ? ` · ${opponentName}` : ""}` : shooter ? `#${shooter.jersey_number ?? "–"} ${shooter.user.name}` : "Jogador"} · {EVENT_TITLE[shot.event_type] ?? shot.event_type}
           </span>
         </div>
 
@@ -115,7 +115,7 @@ export function ShotFlow({ shot, opponentName, roster, onCourt, saving, onConfir
             selected={spot}
             onPick={kind === "ft" ? undefined : pick}
             restrict={kind === "2" || kind === "3" ? kind : undefined}
-            label="Tap the court where the shot was taken"
+            label="Toca no campo onde foi feito o lançamento"
             style={{ color: "var(--muted)" }}
           />
         </div>
@@ -123,13 +123,13 @@ export function ShotFlow({ shot, opponentName, roster, onCourt, saving, onConfir
         <div style={{ flex: "1 1 240px", display: "flex", flexDirection: "column", gap: 10, minWidth: 220 }}>
           <p style={{ margin: 0, fontSize: 14, color: "var(--muted)" }}>
             {kind === "ft"
-              ? "Free throw from the line."
+              ? "Lance livre (FT), da linha."
               : kind === "3"
-                ? "Tap behind the 3-point line. The hatched area is not allowed."
-                : "Tap inside the 3-point line. The hatched area is not allowed."}
+                ? "Toca atrás da linha de 3 pontos. A zona tracejada não é permitida."
+                : "Toca dentro da linha de 3 pontos. A zona tracejada não é permitida."}
           </p>
           <div style={{ minHeight: 44, fontSize: 15, fontWeight: 700 }}>
-            {zone ? SHOT_ZONE_LABELS[zone] : "No spot selected"}
+            {zone ? SHOT_ZONE_LABELS[zone] : "Nenhum local escolhido"}
             {snappedNote && !error && (
               <div style={{ marginTop: 4, fontSize: 12, fontWeight: 600, color: "var(--muted)" }}>
                 Moved to the {kind === "3" ? "outside" : "inside"} of the line.
@@ -154,13 +154,13 @@ export function ShotFlow({ shot, opponentName, roster, onCourt, saving, onConfir
                 borderColor: blocked ? "var(--danger, #dc2626)" : "var(--line)",
               }}
             >
-              {blocked ? "✓ Shot blocked (block received)" : "Shot blocked by opponent?"}
+              {blocked ? "✓ Lançamento bloqueado (BLKA)" : "Lançamento bloqueado pelo adversário?"}
             </button>
           )}
 
           {needsAssist ? (
             <>
-              <p style={{ margin: "4px 0 0", fontSize: 13, fontWeight: 800 }}>Who assisted? (tap to save)</p>
+              <p style={{ margin: "4px 0 0", fontSize: 13, fontWeight: 800 }}>Quem fez a assistência (AST)? Toca para gravar</p>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(130px, 1fr))", gap: 8 }}>
                 {teammates.map((p) => (
                   <button
@@ -182,7 +182,7 @@ export function ShotFlow({ shot, opponentName, roster, onCourt, saving, onConfir
                 onClick={() => onConfirm(spot, null)}
                 style={{ ...btn, background: "var(--accent)", color: "var(--accentInk, #fff)", border: "none", opacity: canSave ? 1 : 0.5 }}
               >
-                No assist
+                Sem assistência
               </button>
             </>
           ) : (
@@ -191,12 +191,12 @@ export function ShotFlow({ shot, opponentName, roster, onCourt, saving, onConfir
               onClick={() => onConfirm(spot, null, canBeBlocked ? blocked : undefined)}
               style={{ ...btn, background: "var(--accent)", color: "var(--accentInk, #fff)", border: "none", opacity: canSave ? 1 : 0.5 }}
             >
-              Confirm
+              Confirmar
             </button>
           )}
 
           <button disabled={saving} onClick={onCancel} style={{ ...btn, fontWeight: 700, color: "var(--muted)" }}>
-            Cancel
+            Cancelar
           </button>
         </div>
       </div>

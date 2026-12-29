@@ -441,7 +441,7 @@ function Features() {
     {
       icon: BarChart3,
       title: "Estatística marcada em jogo",
-      body: "Três toques por ação, telemóvel na horizontal, funciona sem rede. No fim do jogo a ficha está feita e as médias atualizadas.",
+      body: "Marcada no tablet ou no telemóvel na horizontal, ao lado do campo. No fim do jogo a ficha está feita e as médias atualizadas.",
     },
   ];
 

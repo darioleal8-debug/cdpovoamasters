@@ -132,7 +132,7 @@ export default async function LigaInatelHomePage() {
 
   const gamesPlayed = approvedGames.length;
   const totalPts = approvedGames.reduce((s, g) => s + (g.result?.home_score ?? 0) + (g.result?.away_score ?? 0), 0);
-  const avgPts = gamesPlayed > 0 ? (totalPts / (2 * gamesPlayed)).toFixed(1) : null;
+  const avgPts = gamesPlayed > 0 ? (totalPts / (2 * gamesPlayed)).toLocaleString("pt-PT", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : null;
   const maxJornada = games.length > 0 ? Math.max(...games.map((g) => g.syntheticJornada)) : 0;
 
   const tickerItems = approvedGames.map(
