@@ -146,7 +146,7 @@ export function NextGameDashboard({ game, loading, playerId, myGameAvailability,
         </div>
 
         {/* Data e local */}
-        <p className="text-sm capitalize mb-1" style={{ color: "rgba(255,255,255,.55)" }}>
+        <p className="text-sm first-letter:uppercase mb-1" style={{ color: "rgba(255,255,255,.55)" }}>
           {fmtDate(game.event_date, game.event_time)}
         </p>
         {game.location && (

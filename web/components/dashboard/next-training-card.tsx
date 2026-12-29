@@ -110,7 +110,7 @@ export function NextTrainingCard({ training, loading }: Props) {
         <p className="font-semibold text-sm" style={{ color: "var(--text,#0F1729)" }}>
           {training.training_kind ? (KIND_LABEL[training.training_kind] ?? training.training_kind) : "Treino"}
         </p>
-        <p className="text-[12px] mt-0.5 capitalize" style={{ color: "var(--muted-text,#5A6478)" }}>
+        <p className="text-[12px] mt-0.5 first-letter:uppercase" style={{ color: "var(--muted-text,#5A6478)" }}>
           {fmtDate(training.event_date, training.event_time)}
           {training.location ? ` · ${training.location}` : ""}
         </p>

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import Image from "next/image";
 import { createUnscopedAdminClient } from "@/lib/supabase/server";
 import type { Metadata } from "next";
+import { isHomeFromDescription } from "@/lib/games/home-away";
 
 export const revalidate = 300;
 
@@ -84,7 +85,7 @@ async function getTeamData(slug: string): Promise<{
     // Games
     const { data: eventRows } = await admin
       .from("events")
-      .select("id, event_date, event_time, opponent, location, game_type")
+      .select("id, event_date, event_time, opponent, location, game_type, description")
       .eq("season_id", season.id)
       .eq("type", "jogo")
       .order("event_date", { ascending: false });
@@ -93,15 +94,15 @@ async function getTeamData(slug: string): Promise<{
       const eventIds = (eventRows as { id: string }[]).map((e) => e.id);
       const { data: sessionRows } = await admin
         .from("game_sessions")
-        .select("event_id, home_score, away_score, status, is_home_game")
+        .select("event_id, home_score, away_score, status")
         .in("event_id", eventIds);
 
       const sessionMap = new Map(
-        ((sessionRows ?? []) as { event_id: string; home_score: number | null; away_score: number | null; status: string | null; is_home_game: boolean | null }[])
+        ((sessionRows ?? []) as { event_id: string; home_score: number | null; away_score: number | null; status: string | null }[])
           .map((s) => [s.event_id, s])
       );
 
-      games = (eventRows as { id: string; event_date: string; event_time: string | null; opponent: string | null; location: string | null; game_type: string | null }[])
+      games = (eventRows as { id: string; event_date: string; event_time: string | null; opponent: string | null; location: string | null; game_type: string | null; description: string | null }[])
         .map((e) => {
           const s = sessionMap.get(e.id);
           return {
@@ -111,7 +112,7 @@ async function getTeamData(slug: string): Promise<{
             opponent: e.opponent,
             location: e.location,
             game_type: e.game_type,
-            is_home_game: s?.is_home_game ?? null,
+            is_home_game: isHomeFromDescription(e.description),
             home_score: s?.home_score ?? null,
             away_score: s?.away_score ?? null,
             status: s?.status ?? null,
@@ -120,7 +121,7 @@ async function getTeamData(slug: string): Promise<{
     }
   }
 
-  const finished = games.filter((g) => g.status === "finished");
+  const finished = games.filter((g) => g.status === "finished" && g.game_type !== "friendly");
   const wins   = finished.filter((g) => (g.home_score ?? 0) > (g.away_score ?? 0)).length;
   const losses = finished.filter((g) => (g.home_score ?? 0) < (g.away_score ?? 0)).length;
 

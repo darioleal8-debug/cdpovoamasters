@@ -155,8 +155,16 @@
 ::-webkit-scrollbar-thumb { background: hsl(var(--border)); border-radius: 3px; }
 ::-webkit-scrollbar-thumb:hover { background: hsl(var(--muted-foreground)); }
 
-/* Sem scroll horizontal em qualquer breakpoint */
-html, body { max-width: 100%; overflow-x: hidden; }
+/* Sem scroll horizontal em qualquer breakpoint.
+   clip e não hidden: hidden faz do <body> um contentor de scroll e os cabeçalhos
+   position: sticky (página inicial, Liga INATEL) deixavam de ficar fixos. */
+html, body { max-width: 100%; overflow-x: clip; }
+
+/* Foco visível ao navegar com teclado, também nos campos que tiram o outline inline */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid #C2410C !important;
+  outline-offset: 2px;
+}
 
 /* Tabelas dentro de .table-scroll ficam horizontalmente scrollable
    mas nunca causam scroll no body */

@@ -34,7 +34,7 @@ const FEATURES = [
   {
     icon: BarChart3,
     title: "Estatística marcada em jogo",
-    body:  "Três toques por ação. Funciona sem rede. Ficha pronta no final.",
+    body:  "Marcada ao lado do campo. Ficha pronta no final.",
   },
 ];
 
