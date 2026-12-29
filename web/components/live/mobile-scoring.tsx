@@ -72,10 +72,10 @@ const STAT_ACTIONS: Array<{ event: PlayEventType; label: string; style: ActionSt
 ];
 
 const FOUL_ACTIONS: Array<{ event: PlayEventType; label: string; style: ActionStyle }> = [
-  { event: "foul_def",  label: "DEF.",  style: "danger" },
-  { event: "foul_of",   label: "OFF.",   style: "danger" },
-  { event: "foul_tec",  label: "TECH.",  style: "danger" },
-  { event: "foul_anti", label: "UNSP.", style: "danger" },
+  { event: "foul_def",  label: "F. DEF.", style: "danger" },
+  { event: "foul_of",   label: "F. OF.",  style: "danger" },
+  { event: "foul_tec",  label: "F. TÉC.", style: "danger" },
+  { event: "foul_anti", label: "F. ANTI.", style: "danger" },
   { event: "foul_drawn", label: "SOFRIDA", style: "neutral" },
 ];
 

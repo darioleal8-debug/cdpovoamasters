@@ -182,7 +182,7 @@ export function ShotFlow({ shot, opponentName, roster, onCourt, saving, onConfir
                 onClick={() => onConfirm(spot, null)}
                 style={{ ...btn, background: "var(--accent)", color: "var(--accentInk, #fff)", border: "none", opacity: canSave ? 1 : 0.5 }}
               >
-                No assist
+                Sem assistência
               </button>
             </>
           ) : (
@@ -191,12 +191,12 @@ export function ShotFlow({ shot, opponentName, roster, onCourt, saving, onConfir
               onClick={() => onConfirm(spot, null, canBeBlocked ? blocked : undefined)}
               style={{ ...btn, background: "var(--accent)", color: "var(--accentInk, #fff)", border: "none", opacity: canSave ? 1 : 0.5 }}
             >
-              Confirm
+              Confirmar
             </button>
           )}
 
           <button disabled={saving} onClick={onCancel} style={{ ...btn, fontWeight: 700, color: "var(--muted)" }}>
-            Cancel
+            Cancelar
           </button>
         </div>
       </div>

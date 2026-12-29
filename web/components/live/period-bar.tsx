@@ -3,7 +3,7 @@
 const REGULATION_PERIODS = 4;
 
 function shortLabel(n: number): string {
-  if (n <= REGULATION_PERIODS) return `P${n}`;
+  if (n <= REGULATION_PERIODS) return `Q${n}`;
   return n - REGULATION_PERIODS === 1 ? "OT" : `OT${n - REGULATION_PERIODS}`;
 }
 

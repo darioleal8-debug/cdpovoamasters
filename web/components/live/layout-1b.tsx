@@ -57,11 +57,11 @@ const ACTIONS: ActionDef[] = [
   { event: "steal",       label: "STEAL",        sub: "",                   style: "neutral" },
   { event: "turnover",    label: "TURNOVER",sub: "",                   style: "neutral" },
   { event: "block",       label: "BLOCK",        sub: "",                   style: "neutral" },
-  { event: "foul_def",    label: "DEF.",      sub: "FALTA",              style: "danger"  },
-  { event: "foul_of",     label: "OFF.",       sub: "FALTA",              style: "danger"  },
-  { event: "foul_tec",    label: "TÉCNICA",      sub: "FALTA",              style: "danger"  },
-  { event: "foul_anti",   label: "ANTIDESP.",    sub: "FALTA",              style: "danger"  },
-  { event: "foul_drawn",  label: "SOFRIDA",      sub: "FALTA",              style: "neutral" },
+  { event: "foul_def",    label: "FALTA",      sub: "DEFENSIVA",              style: "danger"  },
+  { event: "foul_of",     label: "FALTA",       sub: "OFENSIVA",              style: "danger"  },
+  { event: "foul_tec",    label: "FALTA",      sub: "TÉCNICA",              style: "danger"  },
+  { event: "foul_anti",   label: "FALTA",    sub: "ANTIDESP.",              style: "danger"  },
+  { event: "foul_drawn",  label: "FALTA",      sub: "SOFRIDA",              style: "neutral" },
 ];
 
 function Pips({ count, max = 5 }: { count: number; max?: number }) {

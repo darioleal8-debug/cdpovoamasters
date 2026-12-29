@@ -113,7 +113,7 @@ export function LivePrefsBar({ prefs, onSetLayout, onSetDark, onToggleFullscreen
           color: "oklch(0.9 0.12 145)",
           fontSize: 14,
         }}>
-        ↗ Exportarar
+        ↗ Exportar
       </button>
       <button onClick={onToggleFullscreen} title="Ecrã cheio" aria-label="Ecrã cheio"
         style={{
