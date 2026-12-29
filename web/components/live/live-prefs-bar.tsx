@@ -4,9 +4,9 @@ import type { LiveLayout, LivePrefs } from "@/hooks/use-live-prefs";
 import { SANS } from "./tokens";
 
 const MODES: { id: LiveLayout; label: string }[] = [
-  { id: "a", label: "Player → action" },
-  { id: "b", label: "Action → player" },
-  { id: "c", label: "Scoresheet" },
+  { id: "a", label: "Jogador → ação" },
+  { id: "b", label: "Ação → jogador" },
+  { id: "c", label: "Folha de jogo" },
 ];
 
 interface LivePrefsBarProps {
@@ -37,13 +37,6 @@ export function LivePrefsBar({ prefs, onSetLayout, onSetDark, onToggleFullscreen
   const inactiveBtn: React.CSSProperties = {
     ...btnBase, background: "transparent", color: "oklch(0.4 0.02 250)",
   };
-  const iconBtn: React.CSSProperties = {
-    width: 48, height: 48, borderRadius: 10, cursor: "pointer",
-    fontFamily: SANS, fontSize: 18, fontWeight: 700,
-    display: "flex", alignItems: "center", justifyContent: "center",
-    transition: "all 0.12s",
-  };
-
   return (
     <div style={{
       display: "flex", alignItems: "center", gap: 12,
@@ -55,7 +48,7 @@ export function LivePrefsBar({ prefs, onSetLayout, onSetDark, onToggleFullscreen
     }}>
       {/* Left label */}
       <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.12em", color: "oklch(0.55 0.015 250)", textTransform: "uppercase", whiteSpace: "nowrap" }}>
-        SCORING MODE
+        MODO DE REGISTO
       </span>
       <span style={{ fontSize: 12, fontWeight: 700, color: "oklch(0.3 0.02 250)", whiteSpace: "nowrap" }}>
         {MODES.find(m => m.id === prefs.layout)?.label}
@@ -76,11 +69,11 @@ export function LivePrefsBar({ prefs, onSetLayout, onSetDark, onToggleFullscreen
       {/* Theme buttons */}
       <div style={groupStyle}>
         <button onClick={() => onSetDark(false)}
-          style={!prefs.dark ? activeBtn : inactiveBtn} title="Light theme">
+          style={!prefs.dark ? activeBtn : inactiveBtn} title="Tema claro">
           ☀ Claro
         </button>
         <button onClick={() => onSetDark(true)}
-          style={prefs.dark ? activeBtn : inactiveBtn} title="Dark theme">
+          style={prefs.dark ? activeBtn : inactiveBtn} title="Tema escuro">
           ☾ Escuro
         </button>
       </div>
@@ -97,38 +90,38 @@ export function LivePrefsBar({ prefs, onSetLayout, onSetDark, onToggleFullscreen
 
       {/* Summary + share + fullscreen icon buttons */}
       {onOpenHistory && (
-        <button onClick={onOpenHistory} title="All plays · filter by period · undo any play"
+        <button onClick={onOpenHistory} title="Todas as jogadas · filtrar por período · anular qualquer jogada"
           style={{
             ...btnBase, background: "oklch(1 0 0)", border: "1px solid oklch(0.8 0.01 250)",
             color: "oklch(0.3 0.02 250)",
           }}>
-          ↶ History / Undo
+          ↶ Histórico / Anular
         </button>
       )}
-      <button onClick={onOpenSummary} title="Stats summary, shot chart and AI analysis"
+      <button onClick={onOpenSummary} title="Resumo estatístico, mapa de lançamentos e análise por IA" aria-label="Resumo estatístico"
         style={{
-          ...iconBtn,
+          ...btnBase, borderRadius: 10,
           background: "oklch(1 0 0)", border: "1px solid oklch(0.8 0.01 250)",
           color: "oklch(0.3 0.02 250)",
         }}>
-        ▤
+        ▤ Resumo
       </button>
-      <button onClick={onOpenShare} title="Export result"
+      <button onClick={onOpenShare} title="Exportar o resultado" aria-label="Exportar"
         style={{
-          ...iconBtn,
+          ...btnBase, borderRadius: 10,
           background: "oklch(0.33 0.1 145)", border: "none",
           color: "oklch(0.9 0.12 145)",
           fontSize: 14,
         }}>
-        ↗
+        ↗ Exportarar
       </button>
-      <button onClick={onToggleFullscreen} title="Full screen"
+      <button onClick={onToggleFullscreen} title="Ecrã cheio" aria-label="Ecrã cheio"
         style={{
-          ...iconBtn,
+          ...btnBase, borderRadius: 10,
           background: "oklch(0.22 0.02 250)", border: "none",
           color: "white",
         }}>
-        ⤢
+        ⤢ Ecrã cheio
       </button>
     </div>
   );

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useClubName, ClubName } from "@/lib/club-context";
+import { periodLabel } from "@/lib/stats/terminology";
 import { useParams, useRouter } from "next/navigation";
 import { useLiveGame, DEFAULT_PERIOD_SECS } from "@/hooks/use-live-game";
 import { useLivePrefs } from "@/hooks/use-live-prefs";
@@ -349,7 +350,7 @@ export default function LiveGamePage() {
               fontFamily: SANS, fontSize: 13, fontWeight: 700, cursor: "pointer",
             }}
           >
-            ⤡ Exit full screen
+            ⤡ Sair do ecrã cheio
           </button>
           <button
             onClick={() => setSummaryOpen(true)}
@@ -359,7 +360,7 @@ export default function LiveGamePage() {
               background: "var(--panel)", border: "1px solid var(--line)", color: "var(--text)",
             }}
           >
-            ▤ Stats &amp; AI
+            ▤ Resumo e IA
           </button>
           {session && (
             <button
@@ -370,7 +371,7 @@ export default function LiveGamePage() {
                 background: "var(--panel)", border: "1px solid var(--line)", color: "var(--text)",
               }}
             >
-              ↶ History / Undo
+              ↶ Histórico / Anular
             </button>
           )}
           <button
@@ -392,9 +393,9 @@ export default function LiveGamePage() {
               color: "oklch(0.9 0.12 145)",
             }}
           >
-            ↗ Export
+            ↗ Exportar
           </button>
-          <span style={{ fontSize: 11, color: "var(--muted)", fontFamily: SANS }}>or press Esc</span>
+          <span style={{ fontSize: 11, color: "var(--muted)", fontFamily: SANS }}>ou carrega em Esc</span>
         </div>
       ) : (
         <LivePrefsBar
@@ -417,7 +418,7 @@ export default function LiveGamePage() {
           background: "oklch(0.97 0.04 80)", borderBottom: "1px solid oklch(0.85 0.08 80)",
           color: "oklch(0.45 0.1 70)", fontSize: 11, fontWeight: 700, fontFamily: SANS,
         }}>
-          🏋️ TRAINING GAME — does not count towards the standings
+          🏋️ JOGO DE TREINO — não conta para a classificação
         </div>
       )}
 
@@ -431,20 +432,20 @@ export default function LiveGamePage() {
         }}>
           <span style={{ fontSize: 13, fontWeight: 800, color: "var(--text)", flex: 1, minWidth: 200 }}>
             {isTied
-              ? `Tied ${session.home_score}–${session.away_score} at the end of period ${session.current_period} — heading to overtime.`
-              : `End of ${session.current_period > REGULATION_PERIODS ? "overtime" : "period 4"} · ${clubName} ${session.home_score}–${session.away_score} ${session.opponent_name}`}
+              ? `Empate ${session.home_score}–${session.away_score} no fim do ${periodLabel(session.current_period)}: segue para prolongamento (OT).`
+              : `Fim do ${periodLabel(session.current_period)} · ${clubName} ${session.home_score}–${session.away_score} ${session.opponent_name}`}
           </span>
           {isTied ? (
             <button onClick={() => setPeriodDialog(true)} disabled={recording}
               style={{ height: 44, padding: "0 18px", borderRadius: 10, border: "none", cursor: "pointer",
                 background: "var(--accent)", color: "var(--accentInk)", fontSize: 14, fontWeight: 800 }}>
-              ⏱ Overtime
+              ⏱ Prolongamento
             </button>
           ) : (
             <button onClick={() => setFinishDialog(true)} disabled={recording}
               style={{ height: 44, padding: "0 18px", borderRadius: 10, border: "none", cursor: "pointer",
                 background: "oklch(0.55 0.2 25)", color: "white", fontSize: 14, fontWeight: 800 }}>
-              🏁 Finish game
+              🏁 Terminar jogo
             </button>
           )}
         </div>
@@ -472,10 +473,10 @@ export default function LiveGamePage() {
         }}>
           <div style={{ fontSize: 64, lineHeight: 1 }}>↻</div>
           <p style={{ fontSize: 18, fontWeight: 700, color: "var(--text)", fontFamily: SANS }}>
-            Rotate your device to landscape
+            Roda o aparelho para a horizontal
           </p>
           <p style={{ fontSize: 13, color: "var(--muted)", fontFamily: SANS }}>
-            The live scorer works in landscape.
+            O marcador ao vivo funciona na horizontal.
           </p>
           {session && (
             <div style={{ display: "flex", gap: 32, fontFamily: SANS }}>
@@ -508,7 +509,7 @@ export default function LiveGamePage() {
           <div style={{ textAlign: "center" }}>
             <div style={{ fontSize: 36, marginBottom: 8 }}>🏁</div>
             <h2 style={{ fontSize: 20, fontWeight: 700, color: "var(--text)", fontFamily: SANS, margin: 0 }}>
-              Game Finished
+              Jogo terminado
             </h2>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 24, marginTop: 16 }}>
               <div style={{ textAlign: "center" }}>
@@ -526,15 +527,15 @@ export default function LiveGamePage() {
             onClick={() => router.push(`/jogos/${params.eventId}/stats`)}
             style={{ background: "var(--accent)", color: "var(--accentInk)", fontFamily: SANS }}
           >
-            View full box score
+            Ver a ficha completa
           </Button>
           {eventData?.competition === "Liga" && eventData?.game_type !== "friendly" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "center" }}>
               <Button variant="outline" disabled={game.publishing} onClick={() => game.publishToLeague()}>
-                {game.publishing ? "Publishing…" : "🏆 Publish result and stats to Liga INATEL"}
+                {game.publishing ? "A publicar…" : "🏆 Publicar resultado e estatísticas na Liga INATEL"}
               </Button>
               <span style={{ fontSize: 11, color: "var(--muted)", fontFamily: SANS, textAlign: "center" }}>
-                Done automatically when the game ends. Use this button only to publish again.
+                Isto é feito automaticamente quando o jogo termina. Usa este botão só para publicar de novo.
               </span>
             </div>
           )}
@@ -568,7 +569,7 @@ export default function LiveGamePage() {
             boxShadow: "0 2px 10px rgba(0,0,0,0.3)", cursor: "pointer",
           }}
         >
-          ↶ History / Undo
+          ↶ Histórico / Anular
         </button>
       )}
       {historyOpen && session && (
@@ -614,11 +615,11 @@ export default function LiveGamePage() {
         }}
       >
         <DialogContent className="max-w-sm" portalContainer={containerRef.current}>
-          <DialogHeader><DialogTitle>🏀 Start Game</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>🏀 Iniciar jogo</DialogTitle></DialogHeader>
           <div className="space-y-4">
             {/* Opponent */}
             <div className="space-y-1.5">
-              <Label>Opponent</Label>
+              <Label>Adversário</Label>
               {resolvedOpponent && !editingOpponent ? (
                 <div className="flex items-center gap-2 text-sm">
                   <span className="font-medium">{formatGameInfo(eventData, resolvedOpponent)}</span>
@@ -627,12 +628,12 @@ export default function LiveGamePage() {
                     onClick={() => setEditingOpponent(true)}
                     className="text-xs text-muted-foreground underline hover:text-foreground shrink-0"
                   >
-                    Edit
+                    Editar
                   </button>
                 </div>
               ) : (
                 <Input
-                  placeholder="Lions BC"
+                  placeholder="Nome do adversário"
                   value={opponentName}
                   onChange={(e) => setOpponentName(e.target.value)}
                   autoFocus={editingOpponent}
@@ -641,7 +642,7 @@ export default function LiveGamePage() {
             </div>
             {/* Tempo de jogo por período */}
             <div className="space-y-1.5">
-              <Label htmlFor="period-minutes">Period length (minutes)</Label>
+              <Label htmlFor="period-minutes">Duração de cada período (minutos)</Label>
               <div className="flex items-center gap-1.5">
                 {[8, 10, 12].map((m) => (
                   <button
@@ -674,13 +675,13 @@ export default function LiveGamePage() {
             {roster.length === 0 ? (
               <div className="space-y-2">
                 <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
-                  <p className="text-sm font-medium text-amber-800">There is no squad call-up for this game yet.</p>
+                  <p className="text-sm font-medium text-amber-800">Este jogo ainda não tem convocatória.</p>
                   <div className="mt-2 flex gap-3">
                     <a
                       href={`/jogos/${params.eventId}/convocatoria`}
                       className="text-xs text-amber-700 underline hover:text-amber-900"
                     >
-                      → Go to call-up
+                      → Ir para a convocatória
                     </a>
                     {!useActivePlayers && activePlayers.length > 0 && (
                       <button
@@ -688,14 +689,14 @@ export default function LiveGamePage() {
                         onClick={() => setUseActivePlayers(true)}
                         className="text-xs text-amber-700 underline hover:text-amber-900"
                       >
-                        Choose from roster
+                        Escolher do plantel
                       </button>
                     )}
                   </div>
                 </div>
                 {useActivePlayers && (
                   <div className="space-y-1.5">
-                    <Label>Starting five — active roster (select up to 5)</Label>
+                    <Label>Cinco inicial — plantel ativo (escolhe até 5)</Label>
                     <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto">
                       {activePlayers.map((p) => (
                         <button
@@ -716,13 +717,13 @@ export default function LiveGamePage() {
                         </button>
                       ))}
                     </div>
-                    <p className="text-xs text-muted-foreground">{startingFive.length}/5 selected</p>
+                    <p className="text-xs text-muted-foreground">{startingFive.length}/5 escolhidos</p>
                   </div>
                 )}
               </div>
             ) : (
               <div className="space-y-1.5">
-                <Label>Starting five (select up to 5)</Label>
+                <Label>Cinco inicial (escolhe até 5)</Label>
                 <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto">
                   {roster.map((p) => (
                     <button
@@ -743,17 +744,17 @@ export default function LiveGamePage() {
                     </button>
                   ))}
                 </div>
-                <p className="text-xs text-muted-foreground">{startingFive.length}/5 selected</p>
+                <p className="text-xs text-muted-foreground">{startingFive.length}/5 escolhidos</p>
               </div>
             )}
           </div>
           <DialogFooter>
             <Button variant="outline" disabled={recording} onClick={() => router.push("/jogos")}>
-              Cancel
+              Cancelar
             </Button>
             <Button disabled={recording || !canStart}
               onClick={async () => {
-                const nameToUse = opponentName || resolvedOpponent || "Opponent";
+                const nameToUse = opponentName || resolvedOpponent || "Adversário";
                 const didEditOpponent = editingOpponent && opponentName && opponentName !== resolvedOpponent;
                 const mins = Number(periodMinutes);
                 const periodSecs = Number.isFinite(mins) && mins >= 1 && mins <= 20
@@ -774,7 +775,7 @@ export default function LiveGamePage() {
                 }
               }}
             >
-              {recording ? "Starting…" : "Start Game"}
+              {recording ? "A iniciar…" : "Iniciar jogo"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -783,23 +784,23 @@ export default function LiveGamePage() {
       {/* ── DIALOG: Próximo Período ──────────────────────── */}
       <Dialog open={periodDialog} onOpenChange={setPeriodDialog}>
         <DialogContent className="max-w-sm" portalContainer={containerRef.current}>
-          <DialogHeader><DialogTitle>{atOrPastRegulation ? "Overtime" : "Close period and continue"}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{atOrPastRegulation ? "Prolongamento" : `Fechar o ${periodLabel(session?.current_period ?? 1)}`}</DialogTitle></DialogHeader>
           <p className="text-sm text-muted-foreground">
             {atOrPastRegulation
-              ? <>Game tied {session?.home_score}–{session?.away_score}. End period {session?.current_period} and go to overtime?</>
-              : <>End period {session?.current_period} and move to period {(session?.current_period ?? 0) + 1}?</>}
+              ? <>Empate {session?.home_score}–{session?.away_score}. Fechar o {periodLabel(session?.current_period ?? 1)} e seguir para prolongamento?</>
+              : <>Fechar o {periodLabel(session?.current_period ?? 1)} e passar ao {periodLabel((session?.current_period ?? 0) + 1)}?</>}
           </p>
           <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
-            ⚠ Period {session?.current_period} will be closed and <strong>cannot be reopened or changed</strong> afterwards.
+            ⚠ O {periodLabel(session?.current_period ?? 1)} fica fechado e <strong>não pode ser reaberto nem alterado</strong>.
             {clockWhole > 0 && (
-              <> The {Math.floor(clockWhole / 60)}:{String(clockWhole % 60).padStart(2, "0")} left on the clock will be shared among the players who took part in this period, based on their actions.</>
+              <> Os {Math.floor(clockWhole / 60)}:{String(clockWhole % 60).padStart(2, "0")} que faltam no relógio são distribuídos pelos jogadores que participaram neste período, conforme as suas ações.</>
             )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setPeriodDialog(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setPeriodDialog(false)}>Cancelar</Button>
             <Button variant="destructive" disabled={recording}
               onClick={async () => { await nextPeriod(); setPeriodDialog(false); }}>
-              Yes, close period {session?.current_period}
+              Sim, fechar o {periodLabel(session?.current_period ?? 1)}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -808,20 +809,20 @@ export default function LiveGamePage() {
       {/* ── DIALOG: Terminar Jogo ────────────────────────── */}
       <Dialog open={finishDialog} onOpenChange={(o) => { setFinishDialog(o); if (!o) setFinishEarlyArmed(false); }}>
         <DialogContent className="max-w-sm" portalContainer={containerRef.current}>
-          <DialogHeader><DialogTitle>Finish Game</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Terminar jogo</DialogTitle></DialogHeader>
           <p className="text-sm text-muted-foreground">
             <ClubName /> <strong>{session?.home_score}</strong> –{" "}
             <strong>{session?.away_score}</strong> {session?.opponent_name}
-            <br />Confirm the final score? Once the game is finished, no stats can be changed.
+            <br />Confirmas o resultado final? Depois de terminar, as estatísticas já não podem ser alteradas.
           </p>
           {!atOrPastRegulation && session && (
             <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
-              ⚠ This game is only in period {session.current_period} of {REGULATION_PERIODS} — regulation time is not over yet.
-              Finishing now will end the game early.
+              ⚠ O jogo ainda vai no {periodLabel(session.current_period)} de {REGULATION_PERIODS}: o tempo regulamentar não acabou.
+              Terminar agora acaba o jogo antes do tempo.
             </div>
           )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => { setFinishDialog(false); setFinishEarlyArmed(false); }}>Cancel</Button>
+            <Button variant="outline" onClick={() => { setFinishDialog(false); setFinishEarlyArmed(false); }}>Cancelar</Button>
             <Button variant="destructive" disabled={recording}
               onClick={async () => {
                 // Finishing early needs a second, explicit click (a native confirm() is hidden in full screen)
@@ -829,7 +830,7 @@ export default function LiveGamePage() {
                 const ok = await finishGame();
                 if (ok) { setFinishDialog(false); setFinishEarlyArmed(false); }
               }}>
-              {atOrPastRegulation ? "🏁 Finish Game" : finishEarlyArmed ? "Yes, finish the game now" : "🏁 Finish Early"}
+              {atOrPastRegulation ? "🏁 Terminar jogo" : finishEarlyArmed ? "Sim, terminar já o jogo" : "🏁 Terminar antes do fim"}
             </Button>
           </DialogFooter>
         </DialogContent>

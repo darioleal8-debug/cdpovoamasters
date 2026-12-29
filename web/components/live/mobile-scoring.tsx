@@ -76,7 +76,7 @@ const FOUL_ACTIONS: Array<{ event: PlayEventType; label: string; style: ActionSt
   { event: "foul_of",   label: "OFF.",   style: "danger" },
   { event: "foul_tec",  label: "TECH.",  style: "danger" },
   { event: "foul_anti", label: "UNSP.", style: "danger" },
-  { event: "foul_drawn", label: "DRAWN", style: "neutral" },
+  { event: "foul_drawn", label: "SOFRIDA", style: "neutral" },
 ];
 
 const PLAY_LABELS: Record<string, string> = {
@@ -86,11 +86,11 @@ const PLAY_LABELS: Record<string, string> = {
   "rebound_off": "Off. reb",  "rebound_def": "Def. reb",
   "assist": "Assist",       "steal": "Steal",
   "block": "Block",          "turnover": "Turnover",
-  "foul_def": "Def. foul",     "foul_of": "Off. foul",
-  "foul_tec": "Tech. foul",     "foul_anti": "Unsp. foul",
-  "foul_drawn": "Foul drawn",
-  "substitution_in": "In", "substitution_out": "Out",
-  "period_end": "End period", "game_start": "Start",
+  "foul_def": "Falta def.",     "foul_of": "Falta of.",
+  "foul_tec": "Falta téc.",     "foul_anti": "Falta antid.",
+  "foul_drawn": "Falta sofrida",
+  "substitution_in": "Entrou", "substitution_out": "Saiu",
+  "period_end": "Fim do período", "game_start": "Início",
 };
 
 const UNUNDOABLE = new Set<string>(); // every action can be undone
@@ -133,7 +133,7 @@ function PlayerRow({ player, pts, fouls, secs, isSelected, isSubTarget, isPendin
         {liveName(player.user.name)}
       </span>
       <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
-        <span style={{ fontFamily: MONO, fontSize: 11, fontWeight: 600, color: "var(--muted)" }} title="Time played">{formatMinutes(secs)}</span>
+        <span style={{ fontFamily: MONO, fontSize: 11, fontWeight: 600, color: "var(--muted)" }} title="Tempo jogado">{formatMinutes(secs)}</span>
         <span style={{ fontFamily: MONO, fontSize: 13, fontWeight: 700, color: "var(--text)" }}>{pts}P</span>
         {fouls > 0 && (
           <span style={{
@@ -154,7 +154,7 @@ function PlayerRow({ player, pts, fouls, secs, isSelected, isSubTarget, isPendin
           </span>
         )}
         {isPendingIn && (
-          <span style={{ fontSize: 9, fontWeight: 800, color: "var(--accent)", letterSpacing: "0.05em" }}>↑IN</span>
+          <span style={{ fontSize: 9, fontWeight: 800, color: "var(--accent)", letterSpacing: "0.05em" }}>↑ENTRA</span>
         )}
       </div>
     </button>
@@ -275,9 +275,9 @@ export function MobileScoringScreen({ game, userId: _userId, clubName = "Home", 
     } as React.CSSProperties}>
       <LiveConfirm
         open={pendingTimeout !== null}
-        title="Record another timeout?"
-        message={`${pendingTimeout === "home" ? clubName : "The opponent"} has already used all ${timeoutsMax} timeouts for the ${timeoutsLabel}.`}
-        confirmLabel="Record anyway"
+        title="Registar outro desconto de tempo?"
+        message={`${pendingTimeout === "home" ? clubName : "O adversário"} já usou os ${timeoutsMax} descontos de tempo (${timeoutsLabel}).`}
+        confirmLabel="Registar na mesma"
         onCancel={() => setPendingTimeout(null)}
         onConfirm={() => {
           const t = pendingTimeout; setPendingTimeout(null);
@@ -390,7 +390,7 @@ export function MobileScoringScreen({ game, userId: _userId, clubName = "Home", 
           ))}
           {([1, 2, 3] as const).map((pts) => (
             <button key={`miss${pts}`} onClick={() => recordOpponentMiss(pts)}
-              title={`Opponent missed ${pts === 1 ? "free throw" : `${pts}PT`}`}
+              title={`Adversário falhou ${pts === 1 ? "lance livre (FT)" : `${pts}PT`}`}
               style={{
                 height: 40, minWidth: 44, borderRadius: 8, border: "1px solid var(--danger)",
                 background: "var(--dangerSoft)", color: "var(--danger)", cursor: "pointer",
@@ -446,7 +446,7 @@ export function MobileScoringScreen({ game, userId: _userId, clubName = "Home", 
           }}>
             ON COURT {onCourt.length}/5
             {pendingIn && (
-              <span style={{ color: "var(--accent)" }}> · tap to substitute</span>
+              <span style={{ color: "var(--accent)" }}> · toca para substituir</span>
             )}
           </div>
 
@@ -508,7 +508,7 @@ export function MobileScoringScreen({ game, userId: _userId, clubName = "Home", 
           }}>
             {selectedPlayer
               ? `#${selectedPlayer.jersey_number} ${selectedPlayer.user.name}`
-              : "← Select a player on court"
+              : "← Escolhe um jogador em campo"
             }
           </div>
 
@@ -564,7 +564,7 @@ export function MobileScoringScreen({ game, userId: _userId, clubName = "Home", 
                 borderRight: idx === 0 ? "1px solid var(--line)" : "none",
               } as React.CSSProperties}
             >
-              {tab === "banco" ? `BENCH (${bench.length})` : `FEED (${plays.length})`}
+              {tab === "banco" ? `BANCO (${bench.length})` : `JOGADAS (${plays.length})`}
             </button>
           ))}
         </div>
@@ -673,7 +673,7 @@ export function MobileScoringScreen({ game, userId: _userId, clubName = "Home", 
               fontFamily: SANS, fontSize: 13, fontWeight: 600,
               textAlign: "left", padding: "0 12px",
             } as React.CSSProperties}>
-              ✕ Close
+              ✕ Fechar
             </button>
 
             <div style={{ borderTop: "1px solid var(--line)", paddingTop: 12 }}>

@@ -5,6 +5,7 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { toast as baseToast } from "@/components/ui/toaster";
 import { liveNotice, PLAY_LABEL } from "@/lib/live/notice";
+import { periodLabel } from "@/lib/stats/terminology";
 
 // Every live message also shows as a soft in-container notice (visible in full screen);
 // errors additionally keep the persistent toast.
@@ -82,7 +83,7 @@ export function useLiveGame(
   /** Jogo terminado → nenhuma estatística pode ser alterada. */
   const locked = () => {
     if (sessionRef.current?.status === "live") return false;
-    toast({ title: "Game finished", description: "Stats can no longer be changed.", variant: "destructive" });
+    toast({ title: "Jogo terminado", description: "As estatísticas já não podem ser alteradas.", variant: "destructive" });
     return true;
   };
 
@@ -307,7 +308,7 @@ export function useLiveGame(
       // The period is over: stop the clock by itself so the end-of-period flow can start.
       if (secs <= 0 && !autoStopped.current) {
         autoStopped.current = true;
-        void stopClock().then(() => liveNotice("⏱ 00:00 — clock stopped", "info"));
+        void stopClock().then(() => liveNotice("⏱ 00:00 — relógio parado", "info"));
       }
     }, 500);
     return () => clearInterval(interval);
@@ -379,7 +380,7 @@ export function useLiveGame(
       .single();
     if (error || !data) {
       setSession(rollback);
-      toast({ title: "Clock not updated", description: error?.message ?? "Please try again.", variant: "destructive" });
+      toast({ title: "Relógio não atualizado", description: error?.message ?? "Please try again.", variant: "destructive" });
       // repõe o estado real a partir da BD
       loadSession();
       return;
@@ -399,7 +400,7 @@ export function useLiveGame(
     if (error) {
       setSession(rollback);
       if (isMissingFn(error)) return null;
-      toast({ title: "Clock not updated", description: error.message, variant: "destructive" });
+      toast({ title: "Relógio não atualizado", description: error.message, variant: "destructive" });
       loadSession();
       return false;
     }
@@ -419,12 +420,12 @@ export function useLiveGame(
     const cur = sessionRef.current;
     if (!cur || cur.clock_running) return;
     const viaRpc = await clockViaRpc("live_start_clock", { clock_running: true, clock_started_at: new Date().toISOString() }, cur);
-    if (viaRpc !== null) { if (viaRpc) liveNotice("▶ Clock started", "info"); return; }
+    if (viaRpc !== null) { if (viaRpc) liveNotice("▶ Relógio a contar", "info"); return; }
     await writeClock(
       { clock_running: true, clock_started_at: new Date().toISOString() },
       cur
     );
-    liveNotice("▶ Clock started", "info");
+    liveNotice("▶ Relógio a contar", "info");
   }
 
   async function stopClock(): Promise<void> {
@@ -438,7 +439,7 @@ export function useLiveGame(
     const viaRpc = await clockViaRpc("live_stop_clock", stopped, cur);
     if (viaRpc === null) await writeClock(stopped, cur);
     else if (!viaRpc) return;
-    liveNotice("⏸ Clock stopped", "info");
+    liveNotice("⏸ Relógio parado", "info");
   }
 
   async function resetClock(): Promise<void> {
@@ -469,7 +470,7 @@ export function useLiveGame(
           callupPlayerIds.map((pid) => ({ game_id: eventId, player_id: pid }))
         );
         if (callupErr) {
-          toast({ title: "Could not save the call-up", description: callupErr.message, variant: "destructive" });
+          toast({ title: "Não foi possível gravar a convocatória", description: callupErr.message, variant: "destructive" });
           return false;
         }
         rosterToUse = await loadRoster(seasonId);
@@ -479,7 +480,7 @@ export function useLiveGame(
         .insert({
           event_id: eventId,
           season_id: seasonId,
-          opponent_name: opponentName || "Opponent",
+          opponent_name: opponentName || "Adversário",
           status: "live",
           started_at: new Date().toISOString(),
           period_duration_secs: Math.round(periodDurationSecs),
@@ -488,7 +489,7 @@ export function useLiveGame(
         .single();
 
       if (error) {
-        toast({ title: "Could not start the game", description: error.message, variant: "destructive" });
+        toast({ title: "Não foi possível começar o jogo", description: error.message, variant: "destructive" });
         return false;
       }
 
@@ -542,14 +543,14 @@ export function useLiveGame(
           await supabase.from(table).delete().eq("game_session_id", data.id);
         }
         await supabase.from("game_sessions").delete().eq("id", data.id);
-        toast({ title: "Could not start the game", description: initError.message, variant: "destructive" });
+        toast({ title: "Não foi possível começar o jogo", description: initError.message, variant: "destructive" });
         return false;
       }
 
       setSession(data as GameSession);
       setOnCourtIds(startingFiveIds.slice(0, 5));
       await Promise.all([loadPlays(data.id), loadPlayerStats(data.id)]);
-      toast({ title: "🏀 Game started!" });
+      toast({ title: "🏀 Jogo começou!" });
       return true;
     } finally {
       setRecording(false);
@@ -571,20 +572,20 @@ export function useLiveGame(
 
   /** A tap that arrives while the previous action is still saving is not silently dropped. */
   function busy(): false {
-    liveNotice("⏳ Still saving the previous action — tap again", "error");
+    liveNotice("⏳ Ainda a gravar a ação anterior. Toca outra vez.", "error");
     return false;
   }
 
   function playError(message: string): string {
     return message.includes("shot_spot_mismatch")
-      ? "The shot spot does not match the shot type (3PT behind the line, 2PT inside it)."
+      ? "O local não bate com o tipo de lançamento (3PT atrás da linha, 2PT dentro)."
       : message;
   }
 
   /** Validates the spot of a 2PT / 3PT before saving (the court UI already blocks it; this is the safety net). */
   function spotError(kind: ReturnType<typeof shotKindOf>, spot: { x: number; y: number } | null): string | null {
     if (kind !== "2" && kind !== "3") return null;
-    if (!spot) return "Pick the shot location on the court.";
+    if (!spot) return "Escolhe no campo o local do lançamento.";
     const check = resolveShotSpot(kind, spot.x, spot.y);
     if (!check.ok) return SHOT_SPOT_MESSAGES[check.reason];
     if (check.snapped) return SHOT_SPOT_MESSAGES[kind === "3" ? "inside_three_line" : "outside_two_area"];
@@ -637,7 +638,7 @@ export function useLiveGame(
     const kind = shotKindOf(shot.event_type);
     const problem = spotError(kind, spot);
     if (problem) {
-      toast({ title: "Shot not saved", description: problem, variant: "destructive" });
+      toast({ title: "Lançamento não gravado", description: problem, variant: "destructive" });
       return false;
     }
     const at = shot.clock_secs !== undefined ? { clock_secs: shot.clock_secs, game_clock: shot.game_clock ?? formatClock(shot.clock_secs) } : undefined;
@@ -701,7 +702,7 @@ export function useLiveGame(
       });
 
       if (error) {
-        toast({ title: "Error", description: playError(error.message), variant: "destructive" });
+        toast({ title: "Erro", description: playError(error.message), variant: "destructive" });
         return false;
       }
       clientIdDone(sig);
@@ -711,8 +712,8 @@ export function useLiveGame(
       const ast = input.secondary_player_id ? roster.find((p) => p.user_id === input.secondary_player_id) : null;
       liveNotice(
         `✓ ${who ? `#${who.jersey_number} ${who.user.name.split(" ")[0]} · ` : ""}${PLAY_LABEL[input.event_type] ?? input.event_type}` +
-        (input.description === BLOCKED_DESC ? " · blocked" : "") +
-        (ast ? ` · ast #${ast.jersey_number} ${ast.user.name.split(" ")[0]}` : isMadeShot(input.event_type) && shotKindOf(input.event_type) !== "ft" ? " · no assist" : ""),
+        (input.description === BLOCKED_DESC ? " · bloqueado" : "") +
+        (ast ? ` · ast #${ast.jersey_number} ${ast.user.name.split(" ")[0]}` : isMadeShot(input.event_type) && shotKindOf(input.event_type) !== "ft" ? " · sem assistência" : ""),
       );
       return true;
     } finally {
@@ -761,13 +762,13 @@ export function useLiveGame(
     const kind = shotKindOf(eventType);
     const problem = spotError(kind, spot);
     if (problem) {
-      toast({ title: "Shot not saved", description: problem, variant: "destructive" });
+      toast({ title: "Lançamento não gravado", description: problem, variant: "destructive" });
       return false;
     }
     const made = isMadeShot(eventType);
     const pts = kind === "3" ? 3 : kind === "2" ? 2 : 1;
     const point = kind === "ft" ? FREE_THROW_POINT : spot;
-    const label = made ? `Opponent +${pts}` : `Opponent ${kind === "ft" ? "FT" : `${pts}PT`} missed`;
+    const label = made ? `Adversário +${pts}` : `Adversário falhou ${kind === "ft" ? "FT" : `${pts}PT`}`;
     const secs = at?.clock_secs ?? Math.round(clockSecs);
     const sig = `opp|${eventType}|${point?.x ?? ""}|${point?.y ?? ""}`;
     setRecording(true);
@@ -786,7 +787,7 @@ export function useLiveGame(
         p_description:     label,
         p_client_id:       clientIdFor(sig),
       });
-      if (oppErr) { toast({ title: "Error", description: playError(oppErr.message), variant: "destructive" }); return false; }
+      if (oppErr) { toast({ title: "Erro", description: playError(oppErr.message), variant: "destructive" }); return false; }
       clientIdDone(sig);
       await Promise.all([loadPlays(session.id), loadSession()]);
       liveNotice(`✓ ${label}`);
@@ -807,6 +808,7 @@ export function useLiveGame(
     await stopClock(); // a foul always stops play
     setRecording(true);
     try {
+      const foulDescPt = type === "foul_def" ? "Falta defensiva" : type === "foul_of" ? "Falta ofensiva" : type === "foul_tec" ? "Falta técnica" : "Falta antidesportiva";
       const foulDesc = type === "foul_def" ? "Defensive foul" : type === "foul_of" ? "Offensive foul" : type === "foul_tec" ? "Technical foul" : "Unsportsmanlike foul";
       const { error: foulErr } = await supabase.rpc("record_play", {
         p_game_session_id: session.id,
@@ -819,10 +821,10 @@ export function useLiveGame(
         p_description:     `Opponent · ${foulDesc}`,
         p_client_id:       clientIdFor(`opp-foul:${type}`),
       });
-      if (foulErr) { toast({ title: "Error", description: foulErr.message, variant: "destructive" }); return; }
+      if (foulErr) { toast({ title: "Erro", description: foulErr.message, variant: "destructive" }); return; }
       clientIdDone(`opp-foul:${type}`);
       await Promise.all([loadPlays(session.id), loadSession()]);
-      liveNotice(`✓ Opponent · ${foulDesc}`);
+      liveNotice(`✓ Adversário · ${foulDescPt}`);
     } finally {
       setRecording(false);
     }
@@ -847,10 +849,10 @@ export function useLiveGame(
         p_description:     `Opponent · ${type === "reb_off" ? "Offensive rebound" : "Defensive rebound"}`,
         p_client_id:       clientIdFor(`opp-reb:${type}`),
       });
-      if (rebErr) { toast({ title: "Error", description: rebErr.message, variant: "destructive" }); return; }
+      if (rebErr) { toast({ title: "Erro", description: rebErr.message, variant: "destructive" }); return; }
       clientIdDone(`opp-reb:${type}`);
       await Promise.all([loadPlays(session.id), loadSession()]);
-      liveNotice(`✓ Opponent · ${type === "reb_off" ? "Offensive rebound" : "Defensive rebound"}`);
+      liveNotice(`✓ Adversário · ${type === "reb_off" ? "OFF. REB" : "DEF. REB"}`);
     } finally {
       setRecording(false);
     }
@@ -875,10 +877,10 @@ export function useLiveGame(
         p_description:     "Opponent · Turnover",
         p_client_id:       clientIdFor("opp-tov"),
       });
-      if (tovErr) { toast({ title: "Error", description: tovErr.message, variant: "destructive" }); return; }
+      if (tovErr) { toast({ title: "Erro", description: tovErr.message, variant: "destructive" }); return; }
       clientIdDone("opp-tov");
       await Promise.all([loadPlays(session.id), loadSession()]);
-      liveNotice("✓ Opponent · Turnover");
+      liveNotice("✓ Adversário · Turnover");
     } finally {
       setRecording(false);
     }
@@ -909,11 +911,11 @@ export function useLiveGame(
       if (!error) {
         setOnCourtIds(onCourtIds.filter((id) => id !== outId).concat(inId));
         await Promise.all([loadPlays(session.id), loadSession(), loadStints(session.id), loadLineup(session.id)]);
-        liveNotice(`↔ Sub · #${pIn?.jersey_number} ${pIn?.user.name.split(" ")[0] ?? ""} in, #${pOut?.jersey_number} ${pOut?.user.name.split(" ")[0] ?? ""} out`);
+        liveNotice(`↔ Substituição · entra #${pIn?.jersey_number} ${pIn?.user.name.split(" ")[0] ?? ""}, sai #${pOut?.jersey_number} ${pOut?.user.name.split(" ")[0] ?? ""}`);
         return;
       }
       if (!isMissingFn(error)) {
-        toast({ title: "Substitution not saved", description: error.message, variant: "destructive" });
+        toast({ title: "Substituição não gravada", description: error.message, variant: "destructive" });
         await loadLineup(session.id);
         return;
       }
@@ -975,7 +977,7 @@ export function useLiveGame(
     await Promise.all([loadPlays(session.id), loadSession(), loadStints(session.id)]);
     const pIn = roster.find((p) => p.user_id === inId);
     const pOut = roster.find((p) => p.user_id === outId);
-    liveNotice(`↔ Sub · #${pIn?.jersey_number} ${pIn?.user.name.split(" ")[0] ?? ""} in, #${pOut?.jersey_number} ${pOut?.user.name.split(" ")[0] ?? ""} out`);
+    liveNotice(`↔ Substituição · entra #${pIn?.jersey_number} ${pIn?.user.name.split(" ")[0] ?? ""}, sai #${pOut?.jersey_number} ${pOut?.user.name.split(" ")[0] ?? ""}`);
   }
 
   // ── Set lineup (replaces on-court, managing stints) ─────
@@ -983,7 +985,7 @@ export function useLiveGame(
   async function setLineup(userIds: string[]): Promise<boolean> {
     if (locked()) return false;
     if (!session) {
-      toast({ title: "Error", description: "Game session not found.", variant: "destructive" });
+      toast({ title: "Erro", description: "Jogo não encontrado.", variant: "destructive" });
       return false;
     }
     const newIds = userIds.slice(0, 5);
@@ -1023,13 +1025,13 @@ export function useLiveGame(
     );
 
     if (error) {
-      toast({ title: "Could not set the lineup", description: error.message, variant: "destructive" });
+      toast({ title: "Não foi possível gravar o cinco em campo", description: error.message, variant: "destructive" });
       return false;
     }
 
     setOnCourtIds(newIds);
     loadStints(session.id);
-    toast({ title: "Lineup updated!" });
+    toast({ title: "Cinco em campo atualizado!" });
     return true;
   }
 
@@ -1053,7 +1055,7 @@ export function useLiveGame(
       });
       if (!error) {
         await Promise.all([loadPlays(session.id), loadSession()]);
-        toast({ title: `Timeout ${team === "home" ? clubName : "Opponent"}` });
+        toast({ title: `Desconto de tempo · ${team === "home" ? clubName : "Adversário"}` });
       }
     } finally {
       setRecording(false);
@@ -1077,15 +1079,15 @@ export function useLiveGame(
     const fail = (title: string) => { toast({ title, variant: "destructive" }); return false; };
 
     if (type === "game_end") {
-      if (session.status !== "finished") return fail("The game is not finished");
-      if (later.length > 0) return fail("Undo the later actions first");
+      if (session.status !== "finished") return fail("O jogo não está terminado");
+      if (later.length > 0) return fail("Anula primeiro as ações mais recentes");
     }
     if (type === "period_end") {
       // A closed period is final: its playing time has already been shared out among the players.
-      return fail("A closed period cannot be reopened");
+      return fail("Um período fechado não pode ser reaberto");
     }
     if (type === "game_start" && plays.length > 1) {
-      return fail("Undo all the other actions before undoing the game start");
+      return fail("Anula todas as outras ações antes de anular o início do jogo");
     }
 
     setRecording(true);
@@ -1095,20 +1097,20 @@ export function useLiveGame(
         const sid = session.id;
         for (const table of ["play_by_play", "player_game_stats", "game_current_lineup", "player_court_stints", "game_period_scores"]) {
           const { error } = await supabase.from(table).delete().eq("game_session_id", sid);
-          if (error) { toast({ title: "Could not undo the game start", description: error.message, variant: "destructive" }); return false; }
+          if (error) { toast({ title: "Não foi possível anular o início do jogo", description: error.message, variant: "destructive" }); return false; }
         }
         const { error } = await supabase.from("game_sessions").delete().eq("id", sid);
-        if (error) { toast({ title: "Could not undo the game start", description: error.message, variant: "destructive" }); return false; }
+        if (error) { toast({ title: "Não foi possível anular o início do jogo", description: error.message, variant: "destructive" }); return false; }
         setSession(null);
         setPlays([]);
         setOnCourtIds([]);
-        toast({ title: "Game start undone" });
+        toast({ title: "Início do jogo anulado" });
         return true;
       }
 
       const { error } = await supabase.rpc("undo_play", { p_play_id: playId });
       if (error) {
-        toast({ title: "Could not undo the play", description: error.message, variant: "destructive" });
+        toast({ title: "Não foi possível anular a jogada", description: error.message, variant: "destructive" });
         return false;
       }
 
@@ -1130,7 +1132,7 @@ export function useLiveGame(
             .eq("period", play.period).eq("exit_clock_secs", play.clock_time_secs ?? 0);
           setOnCourtIds(newLineup);
         } else {
-          toast({ title: "Substitution removed from the log", description: "The lineup had already changed, so it was left as it is." });
+          toast({ title: "Substitution removed from the log", description: "O cinco em campo já tinha mudado, por isso ficou como estava." });
         }
       }
 
@@ -1166,11 +1168,11 @@ export function useLiveGame(
         loadPlays(session.id), loadPlayerStats(session.id), loadSession(),
         loadStints(session.id), loadPeriodScores(session.id),
       ]);
-      toast({ title: type === "game_end" ? "Game re-opened" : "Action undone" });
+      toast({ title: type === "game_end" ? "Jogo reaberto" : "Action undone" });
       return true;
     } catch (e) {
       console.error("[undoPlay]", e);
-      toast({ title: "Could not undo the action", variant: "destructive" });
+      toast({ title: "Não foi possível anular a ação", variant: "destructive" });
       return false;
     } finally {
       setRecording(false);
@@ -1303,7 +1305,7 @@ export function useLiveGame(
     setSession((s) => s ? { ...s, current_period: nextP, clock_running: false, clock_elapsed_secs: 0, clock_started_at: null, away_fouls: 0 } : s);
     setClockSecs(session.period_duration_secs ?? DEFAULT_PERIOD_SECS);
     await Promise.all([loadPeriodScores(session.id), loadPlays(session.id), loadStints(session.id)]);
-    liveNotice(`→ Period ${nextP} ready`, "info");
+    liveNotice(`→ ${periodLabel(nextP)} pronto`, "info");
   }
 
   // ── Finish game ─────────────────────────────────────────
@@ -1382,12 +1384,12 @@ export function useLiveGame(
       updated_at: new Date().toISOString(),
     }).eq("id", session.id);
     if (finishErr) {
-      toast({ title: "Could not finish the game", description: finishErr.message, variant: "destructive" });
+      toast({ title: "Não foi possível terminar o jogo", description: finishErr.message, variant: "destructive" });
       return false;
     }
 
     setSession((s) => s ? { ...s, status: "finished" } : s);
-    toast({ title: "🏁 Game finished!", description: "Stats saved." });
+    toast({ title: "🏁 Jogo terminado!", description: "Estatísticas gravadas." });
     // Jogos da Liga INATEL: o resultado e as estatísticas live passam a ser os oficiais
     void publishToLeague(session.id, { silentIfNotLeague: true });
     return true;
@@ -1404,18 +1406,18 @@ export function useLiveGame(
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; homeScore?: number; awayScore?: number; isTest?: boolean };
       if (!res.ok || !j.ok) {
         if (opts.silentIfNotLeague && res.status === 422) return false;
-        toast({ title: "Result not published to the League", description: j.error ?? "Please try again.", variant: "destructive" });
+        toast({ title: "Resultado não publicado na Liga", description: j.error ?? "Please try again.", variant: "destructive" });
         return false;
       }
       toast({
         title: "🏆 Liga INATEL updated",
         description: j.isTest
-          ? `Test game ${j.homeScore}–${j.awayScore}: result saved (does not count towards the standings).`
-          : `Result ${j.homeScore}–${j.awayScore} and stats published. The news article is being generated.`,
+          ? `Jogo de teste ${j.homeScore}–${j.awayScore}: resultado gravado (não conta para a classificação).`
+          : `Resultado ${j.homeScore}–${j.awayScore} e estatísticas publicados. A notícia está a ser gerada.`,
       });
       return true;
     } catch {
-      toast({ title: "Result not published to the League", description: "No connection — please try again.", variant: "destructive" });
+      toast({ title: "Resultado não publicado na Liga", description: "No connection — please try again.", variant: "destructive" });
       return false;
     } finally {
       setPublishing(false);

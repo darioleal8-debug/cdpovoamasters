@@ -29,10 +29,10 @@ function AiAnalysis({ sessionId }: { sessionId: string }) {
         body: JSON.stringify({ session_id: sessionId }),
       });
       const j = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(j.error ?? `Error ${res.status}`);
+      if (!res.ok) throw new Error(j.error ?? `Erro ${res.status}`);
       setData(j);
     } catch (e) {
-      setError((e as Error).message || "Could not generate the analysis");
+      setError((e as Error).message || "Não foi possível gerar a análise");
     } finally {
       setLoading(false);
     }
@@ -59,7 +59,7 @@ function AiAnalysis({ sessionId }: { sessionId: string }) {
             background: "var(--accent)", color: "var(--accentInk)", fontFamily: SANS, fontSize: 14, fontWeight: 700,
           }}
         >
-          {loading ? "Analysing…" : a ? "↻ Refresh analysis" : "✦ Generate AI analysis"}
+          {loading ? "Analysing…" : a ? "↻ Atualizar análise" : "✦ Gerar análise com IA"}
         </button>
         {data && <span style={{ fontSize: 12, color: "var(--muted)" }}>Based on all stats up to {new Date(data.generatedAt).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })}</span>}
       </div>
@@ -67,13 +67,13 @@ function AiAnalysis({ sessionId }: { sessionId: string }) {
       {a && (
         <div style={{ display: "flex", flexDirection: "column", gap: 12, padding: 16, borderRadius: 14, border: "1px solid var(--line)", background: "var(--panel)" }}>
           {a.headline && <div style={{ fontSize: 17, fontWeight: 800, color: "var(--text)" }}>{a.headline}</div>}
-          {list("What happened", a.what_happened)}
+          {list("O que aconteceu", a.what_happened)}
           {list("Strengths", a.strengths)}
           {list("Concerns", a.concerns)}
           {list("Suggestions", a.suggestions)}
           {a.player_notes && a.player_notes.length > 0 && (
             <div>
-              <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase", marginBottom: 4 }}>Players</div>
+              <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase", marginBottom: 4 }}>Jogadores</div>
               <div style={{ display: "flex", flexDirection: "column", gap: 3, fontSize: 14, color: "var(--text)" }}>
                 {a.player_notes.map((n, i) => <div key={i}><b>{n.player}</b> — {n.note}</div>)}
               </div>
@@ -107,7 +107,7 @@ export function SummaryOverlay({
   session, roster, onCourtIds, plays, clockSecs, secsById, tokens, onClose, onExport,
 }: SummaryOverlayProps) {
   const [chartPlayer, setChartPlayer] = useState<string>("all");
-  const opponent = session.opponent_name?.trim() || "Opponent";
+  const opponent = session.opponent_name?.trim() || "Adversário";
   const awayFoulsGame = totalAwayFouls(plays as never);
   const { playerMap, awayRebOff, awayRebDef } = deriveStats(plays, session.current_period);
 
@@ -190,7 +190,7 @@ export function SummaryOverlay({
                   whiteSpace: "nowrap",
                 }}
               >
-                ↗ Export
+                ↗ Exportar
               </button>
             )}
             <button
@@ -202,7 +202,7 @@ export function SummaryOverlay({
                 whiteSpace: "nowrap",
               }}
             >
-              Back to game
+              Voltar ao jogo
             </button>
           </div>
         </div>
@@ -214,7 +214,7 @@ export function SummaryOverlay({
             display: "grid", gridTemplateColumns: COL, gap: 8,
             padding: "0 8px 8px 8px", minWidth: 1200,
           }}>
-            <span style={{ ...headerCell, textAlign: "left" }}>PLAYER</span>
+            <span style={{ ...headerCell, textAlign: "left" }}>JOGADOR</span>
             <span style={headerCell}>MIN</span>
             <span style={headerCell}>PTS</span>
             <span style={headerCell}>2P M/A</span>
@@ -249,7 +249,7 @@ export function SummaryOverlay({
                     ...rowStyle, cursor: "pointer",
                     outline: chartPlayer === player.user_id ? "2px solid var(--accent)" : "none",
                   }}
-                  title="Tap to see this player's shot chart"
+                  title="Toca para ver o shot chart deste jogador"
                   onClick={() => setChartPlayer((cur) => (cur === player.user_id ? "all" : player.user_id))}
                 >
                   <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
@@ -286,7 +286,7 @@ export function SummaryOverlay({
               background: "var(--accentSoft)", border: "1px solid var(--accent)", marginTop: 4,
             }}>
               <span style={{ fontSize: 13, fontWeight: 800, color: "var(--accent)", fontFamily: SANS }}>
-                TEAM TOTAL
+                TOTAL DA EQUIPA
               </span>
               <span style={{ ...numCell, color: "var(--accent)" }}>—</span>
               <span style={{ ...numCell, fontSize: 20, fontWeight: 700, color: "var(--accent)" }}>{totPts}</span>
@@ -300,7 +300,7 @@ export function SummaryOverlay({
               <span style={{ ...numCell, color: "var(--accent)" }}>{totBlk}</span>
               <span style={{ ...numCell, fontWeight: 700, color: "var(--accent)" }}>{totFf}</span>
               <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.06em", color: "var(--accent)", textAlign: "right", fontFamily: SANS }}>
-                DEF·OFF·TECH·UNSP
+                DEF·OF·TÉC·ANTI
               </span>
               <span style={{ ...numCell, fontWeight: 700, color: "var(--accent)" }}>{totEff}</span>
             </div>
@@ -315,17 +315,17 @@ export function SummaryOverlay({
           <ShotReport
             plays={plays as never}
             players={roster.map((r) => ({ id: r.user_id, name: r.user.name, number: r.jersey_number }))}
-            emptyText="No located shots yet"
+            emptyText="Ainda não há lançamentos com local"
             selectedPlayerId={chartPlayer}
             onSelectPlayer={setChartPlayer}
           />
-          <span style={{ fontSize: 12, color: "var(--muted)" }}>Tip: tap a player row in the table above to see only their shots.</span>
+          <span style={{ fontSize: 12, color: "var(--muted)" }}>Dica: toca na linha de um jogador na tabela para ver só os lançamentos dele.</span>
         </div>
 
         {/* AI analysis for the coach */}
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.12em", color: "var(--muted)", textTransform: "uppercase" }}>
-            AI analysis · coach insights
+            Análise por IA · notas para o treinador
           </span>
           <AiAnalysis sessionId={session.id} />
         </div>

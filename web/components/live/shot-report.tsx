@@ -28,7 +28,7 @@ export function ShotReport({
   plays, players, fixedPlayerId, emptyText, selectedPlayerId, onSelectPlayer,
 }: {
   plays: ShotRow[];
-  /** When given, shows a player filter ("All players" + each player). */
+  /** When given, shows a player filter ("Todos os jogadores" + each player). */
   players?: PlayerOption[];
   /** Locks the report to a single player (profile page). */
   fixedPlayerId?: string;
@@ -81,8 +81,8 @@ export function ShotReport({
         <button style={tab(view === "zones")} onClick={() => setView("zones")}>Zones</button>
         {hasOpp && (
           <>
-            <button style={tab(!away)} onClick={() => setSide("home")}>Our team</button>
-            <button style={tab(away)} onClick={() => setSide("away")}>Opponent</button>
+            <button style={tab(!away)} onClick={() => setSide("home")}>A nossa equipa</button>
+            <button style={tab(away)} onClick={() => setSide("away")}>Adversário</button>
           </>
         )}
         {players && !fixedPlayerId && !away && (
@@ -92,7 +92,7 @@ export function ShotReport({
             aria-label="Player"
             style={{ height: 34, borderRadius: 8, padding: "0 10px", fontSize: 13, border: "1px solid var(--border, #d4d4d8)", background: "transparent", marginLeft: "auto" }}
           >
-            <option value="all">All players</option>
+            <option value="all">Todos os jogadores</option>
             {players.map((p) => (
               <option key={p.id} value={p.id}>{p.number != null ? `#${p.number} ` : ""}{p.name}</option>
             ))}
@@ -102,7 +102,7 @@ export function ShotReport({
 
       {shots.length === 0 ? (
         <p style={{ margin: 0, fontSize: 14, opacity: 0.7 }}>
-          {emptyText ?? "No shot locations recorded yet."}
+          {emptyText ?? "Ainda não há locais de lançamento registados."}
         </p>
       ) : (
         <>
@@ -116,12 +116,12 @@ export function ShotReport({
             {ft.att > 0 && <span><strong>FT</strong> {ft.made}/{ft.att} ({pct(ft.made, ft.att)})</span>}
             {view === "chart" ? (
               <span style={{ opacity: 0.7 }}>
-                <span style={{ color: "#22c55e", fontWeight: 800 }}>●</span> made ·{" "}
-                <span style={{ color: "#ef4444", fontWeight: 800 }}>×</span> missed
+                <span style={{ color: "#22c55e", fontWeight: 800 }}>●</span> convertido ·{" "}
+                <span style={{ color: "#ef4444", fontWeight: 800 }}>×</span> falhado
               </span>
             ) : (
               <span style={{ opacity: 0.7 }}>
-                Red → green = lower → higher FG% (made/attempted shown per zone)
+                Vermelho → verde = FG% mais baixo → mais alto (convertidos/tentados por zona)
               </span>
             )}
           </div>

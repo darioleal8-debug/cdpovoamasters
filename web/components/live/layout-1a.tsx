@@ -58,12 +58,12 @@ export const EVENT_LABELS: Record<string, string> = {
   "rebound_off": "Offensive rebound", "rebound_def": "Defensive rebound",
   "assist": "Assist",                 "steal": "Steal",
   "block": "Block",                  "turnover": "Turnover",
-  "foul_committed": "Foul",           "foul_drawn": "Foul drawn",
-  "foul_def": "Defensive foul",    "foul_of": "Offensive foul",
-  "foul_tec": "Technical foul",    "foul_anti": "Unsportsmanlike foul",
-  "substitution_in": "Subbed in",      "substitution_out": "Subbed out",
-  "timeout": "Timeout",               "period_end": "End of period",
-  "game_start": "Game start",        "game_end": "Game end",
+  "foul_committed": "Foul",           "foul_drawn": "Falta sofrida",
+  "foul_def": "Falta defensiva",    "foul_of": "Falta ofensiva",
+  "foul_tec": "Falta técnica",    "foul_anti": "Falta antidesportiva",
+  "substitution_in": "Entrou",      "substitution_out": "Saiu",
+  "timeout": "Desconto de tempo",               "period_end": "Fim do período",
+  "game_start": "Início do jogo",        "game_end": "Fim do jogo",
 };
 
 // ── Action definitions ────────────────────────────────────────────────────────
@@ -82,11 +82,11 @@ const ACTIONS: ActionDef[] = [
   { event: "steal",       label: "STEAL",        sub: "",                   style: "neutral" },
   { event: "turnover",    label: "TURNOVER",sub: "",                   style: "neutral" },
   { event: "block",       label: "BLOCK",        sub: "",                   style: "neutral" },
-  { event: "foul_def",    label: "DEF.",      sub: "FOUL",              style: "danger"  },
-  { event: "foul_of",     label: "OFF.",       sub: "FOUL",              style: "danger"  },
-  { event: "foul_tec",    label: "TECHNICAL",      sub: "FOUL",              style: "danger"  },
-  { event: "foul_anti",   label: "UNSPORTS.",    sub: "FOUL",              style: "danger"  },
-  { event: "foul_drawn",  label: "DRAWN",   sub: "FOUL",              style: "neutral" },
+  { event: "foul_def",    label: "DEF.",      sub: "FALTA",              style: "danger"  },
+  { event: "foul_of",     label: "OFF.",       sub: "FALTA",              style: "danger"  },
+  { event: "foul_tec",    label: "TÉCNICA",      sub: "FALTA",              style: "danger"  },
+  { event: "foul_anti",   label: "ANTIDESP.",    sub: "FALTA",              style: "danger"  },
+  { event: "foul_drawn",  label: "SOFRIDA",   sub: "FALTA",              style: "neutral" },
 ];
 
 // ── Sub-components ────────────────────────────────────────────────────────────
@@ -154,9 +154,9 @@ function Scoreboard1a({
     <div style={{ display: "flex", gap: 14 }}>
       <LiveConfirm
         open={pendingTimeout !== null}
-        title="Record another timeout?"
-        message={`${pendingTimeout === "home" ? (clubName ?? "This team") : "The opponent"} has already used all ${timeoutsMax} timeouts for the ${timeoutsLabel}.`}
-        confirmLabel="Record anyway"
+        title="Registar outro desconto de tempo?"
+        message={`${pendingTimeout === "home" ? (clubName ?? "Esta equipa") : "O adversário"} já usou os ${timeoutsMax} descontos de tempo (${timeoutsLabel}).`}
+        confirmLabel="Registar na mesma"
         onCancel={() => setPendingTimeout(null)}
         onConfirm={() => { const t = pendingTimeout; setPendingTimeout(null); if (t && onTimeout) onTimeout(t); }}
       />
@@ -222,7 +222,7 @@ function Scoreboard1a({
               ...clockButtonColors(running),
             }}
           >
-            {running ? "■ Stop" : "▶ Start"}
+            {running ? "■ Parar" : "▶ Iniciar"}
           </button>
           <PeriodBar period={session.current_period} homeScore={session.home_score} awayScore={session.away_score}
             onNextPeriod={onNextPeriod} onFinish={onFinish} />
@@ -247,7 +247,7 @@ function Scoreboard1a({
                 <button
                   key={team}
                   onClick={() => handleTimeout(team)}
-                  title={`${used}/${timeoutsMax} used (${timeoutsLabel})`}
+                  title={`${used}/${timeoutsMax} usados (${timeoutsLabel})`}
                   style={{
                     flex: 1, height: 34, borderRadius: 10, cursor: "pointer",
                     fontFamily: SANS, fontSize: 12, fontWeight: 700,
@@ -309,7 +309,7 @@ function OpponentBar({
 
         {/* Points */}
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase", fontFamily: SANS }}>POINTS</span>
+          <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase", fontFamily: SANS }}>PONTOS</span>
           <div style={{ display: "flex", gap: 6 }}>
             {([1, 2, 3] as const).map(pts => (
               <button key={pts} onClick={() => onRecordOpponentPoints(pts)} disabled={recording}
@@ -317,7 +317,7 @@ function OpponentBar({
             ))}
             {([1, 2, 3] as const).map(pts => (
               <button key={`miss${pts}`} onClick={() => onRecordOpponentMiss(pts)} disabled={recording}
-                title={`Opponent missed ${pts === 1 ? "free throw" : `${pts}PT`}`}
+                title={`Adversário falhou ${pts === 1 ? "lance livre (FT)" : `${pts}PT`}`}
                 style={{ ...btnBase, width: 48, border: "1px solid var(--danger, #dc2626)", background: "var(--dangerSoft, transparent)", color: "var(--danger, #dc2626)" }}>✕{pts}</button>
             ))}
           </div>
@@ -343,12 +343,12 @@ function OpponentBar({
 
         {/* Opponent fouls */}
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase", fontFamily: SANS }}>OPPONENT FOULS</span>
+          <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase", fontFamily: SANS }}>FALTAS DO ADVERSÁRIO</span>
           <div style={{ display: "flex", gap: 6 }}>
             {(["foul_def","foul_of","foul_tec","foul_anti"] as FoulType[]).map((t, i) => (
               <button key={t} onClick={() => onRecordOpponentFoul(t)} disabled={recording}
                 style={{ ...dangerBtn, padding: "0 12px" }}>
-                {["DEFENSIVE","OFFENSIVE","TECHNICAL","UNSPORTS."][i]}
+                {["DEFENSIVA","OFENSIVA","TÉCNICA","ANTIDESP."][i]}
               </button>
             ))}
           </div>
@@ -413,10 +413,10 @@ function ActionPanel({
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 4, flexShrink: 0 }}>
           <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text)", fontFamily: SANS }}>
-            — No player selected
+            — Nenhum jogador escolhido
           </span>
           <span style={{ fontSize: 11, color: "var(--muted)", fontFamily: SANS }}>
-            Tap a player on court
+            Toca num jogador em campo
           </span>
         </div>
       )}
@@ -441,7 +441,7 @@ function ActionPanel({
 
 // ── Main Layout 1a ────────────────────────────────────────────────────────────
 // Note: the always-on play log panel was removed from the default view — it duplicated
-// the "↶ History / Undo" overlay (page.tsx / LivePrefsBar), which shows the full list,
+// the "↶ Histórico / Anular" overlay (page.tsx / LivePrefsBar), which shows the full list,
 // filter by period and undo. Removing it was one of the height savings needed to fit the
 // whole scorer in one screen on a tablet, without scrolling, in full screen mode.
 
@@ -539,7 +539,7 @@ export function Layout1a({
                         background: "var(--danger)", color: "white", fontSize: 9, fontWeight: 800,
                         letterSpacing: "0.04em", whiteSpace: "nowrap",
                       }}>
-                        ⚠ FOULED OUT
+                        ⚠ 5 FALTAS · FORA
                       </span>
                     )}
                   </div>
