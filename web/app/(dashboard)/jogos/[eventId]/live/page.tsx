@@ -542,7 +542,7 @@ export default function LiveGamePage() {
         </div>
       )}
 
-      <LiveNotices />
+      <LiveNotices unsaved={game.unsavedPlays} />
       <style>{`.live-press button:active:not(:disabled){transform:scale(0.96);filter:brightness(1.2);transition:transform .06s}`}</style>
 
       {/* ── Shot location + assist (inside the container so it also shows in full screen) ── */}

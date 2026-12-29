@@ -22,6 +22,7 @@ import type { PlayerWithUser } from "@/types/database";
 import type { CourtStint } from "@/lib/live/minutes";
 import { isShotEvent, isMadeShot, shotKindOf, classifyShotZone, resolveShotSpot, SHOT_SPOT_MESSAGES, FREE_THROW_POINT, BLOCKED_DESC } from "@/lib/live/shot-zones";
 import { useClubName } from "@/lib/club-context";
+import { flushOutbox, isPendingPlayId, loadOutbox, pendingPoints, saveOutbox, PENDING_PREFIX, type OutboxItem, type RecordPlayArgs } from "@/lib/live/outbox";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -86,6 +87,79 @@ export function useLiveGame(
     toast({ title: "Jogo terminado", description: "As estatísticas já não podem ser alteradas.", variant: "destructive" });
     return true;
   };
+
+  // ── Fila local das jogadas (lib/live/outbox.ts) ─────────
+  // Cada toque entra primeiro nesta fila e o marcador responde logo; as jogadas
+  // seguem para o servidor pela ordem, e sem rede ficam guardadas no tablet.
+  const [outbox, setOutbox] = useState<OutboxItem[]>([]);
+  const outboxRef = useRef<OutboxItem[]>([]);
+  const flushingRef = useRef(false);
+  const inFlightRef = useRef<string | null>(null);
+
+  function setQueue(items: OutboxItem[]) {
+    outboxRef.current = items;
+    setOutbox(items);
+    const sid = sessionRef.current?.id;
+    if (sid) saveOutbox(sid, items);
+  }
+
+  function newClientId(): string {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+    return "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) =>
+      (Number(c) ^ (Math.random() * 16) >> (Number(c) / 4)).toString(16));
+  }
+
+  /** Guarda a jogada na fila, avisa logo e manda gravar. */
+  function enqueuePlay(args: Omit<RecordPlayArgs, "p_client_id">, label: string): true {
+    const item: OutboxItem = { args: { ...args, p_client_id: newClientId() }, label, queuedAt: new Date().toISOString() };
+    setQueue([...outboxRef.current, item]);
+    const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+    liveNotice(offline ? `✓ ${label} · guardada, grava quando a rede voltar` : `✓ ${label}`);
+    void flushQueue();
+    return true;
+  }
+
+  async function flushQueue(): Promise<void> {
+    if (flushingRef.current) return;
+    const sid = sessionRef.current?.id;
+    if (!sid) return;
+    flushingRef.current = true;
+    let savedAny = false;
+    try {
+      while (outboxRef.current.length > 0) {
+        const batch = outboxRef.current;
+        const outcome = await flushOutbox(batch, async (args) => {
+          inFlightRef.current = args.p_client_id;
+          try {
+            const { error } = await supabase.rpc("record_play", args);
+            return { error: error ? { message: error.message } : null };
+          } finally {
+            inFlightRef.current = null;
+          }
+        });
+        const kept = new Set(outcome.remaining.map((i) => i.args.p_client_id));
+        const done = new Set(batch.filter((i) => !kept.has(i.args.p_client_id)).map((i) => i.args.p_client_id));
+        setQueue(outboxRef.current.filter((i) => !done.has(i.args.p_client_id)));
+        if (outcome.saved > 0) savedAny = true;
+        for (const r of outcome.rejected) {
+          toast({ title: `Jogada não gravada: ${r.item.label}`, description: playError(r.message), variant: "destructive" });
+        }
+        if (outcome.remaining.length > 0) break; // sem rede: tenta de novo mais tarde
+      }
+    } finally {
+      flushingRef.current = false;
+    }
+    if (savedAny) await Promise.all([loadPlays(sid), loadPlayerStats(sid), loadSession()]);
+  }
+
+  /** Ações que mudam o jogo (substituições, períodos, anular...) esperam que a fila esteja vazia. */
+  function queueBlocks(): boolean {
+    const n = outboxRef.current.length;
+    if (n === 0) return false;
+    liveNotice(`📶 Ainda ${n === 1 ? "há 1 jogada" : `há ${n} jogadas`} por gravar. Espera que a rede volte.`, "error");
+    void flushQueue();
+    return true;
+  }
 
   // ── Season — derivada do evento, não da temporada activa ─
   useEffect(() => {
@@ -361,6 +435,23 @@ export function useLiveGame(
     return () => { window.clearInterval(id); document.removeEventListener("visibilitychange", tick); };
   }, [session?.id, session?.status, loadSession, loadStints]);
 
+  // ── Fila local: recupera o que ficou por gravar (ex.: tablet reiniciado sem rede)
+  // e volta a tentar quando a rede regressa, e a cada 5s enquanto houver jogadas.
+  useEffect(() => {
+    if (!session?.id || opts.realtimeOnly) return;
+    const saved = loadOutbox(session.id);
+    if (saved.length > 0) {
+      const known = new Set(outboxRef.current.map((i) => i.args.p_client_id));
+      setQueue([...outboxRef.current, ...saved.filter((i) => !known.has(i.args.p_client_id))]);
+    }
+    void flushQueue();
+    const onOnline = () => { void flushQueue(); };
+    window.addEventListener("online", onOnline);
+    const id = window.setInterval(() => { if (outboxRef.current.length > 0) void flushQueue(); }, 5000);
+    return () => { window.removeEventListener("online", onOnline); window.clearInterval(id); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.id, opts.realtimeOnly]);
+
   // ── Clock controls ──────────────────────────────────────
 
   // As ações do relógio atualizam o estado local de imediato (otimista) e
@@ -559,16 +650,8 @@ export function useLiveGame(
 
   // ── Record event ────────────────────────────────────────
 
-  // Stable client ids: a retry of the same action (e.g. after a lost response) reuses the same id, so
-  // record_play ignores the duplicate instead of logging the play twice.
-  const clientIds = useRef(new Map<string, string>());
-  function clientIdFor(sig: string): string | null {
-    if (typeof crypto === "undefined" || typeof crypto.randomUUID !== "function") return null;
-    let id = clientIds.current.get(sig);
-    if (!id) { id = crypto.randomUUID(); clientIds.current.set(sig, id); }
-    return id;
-  }
-  function clientIdDone(sig: string) { clientIds.current.delete(sig); }
+  // Cada jogada leva um client_id fixo desde o toque (ver enqueuePlay): um reenvio depois de
+  // uma resposta perdida reutiliza-o e o record_play ignora o duplicado.
 
   /** A tap that arrives while the previous action is still saving is not silently dropped. */
   function busy(): false {
@@ -607,7 +690,6 @@ export function useLiveGame(
   }): Promise<boolean> {
     if (locked()) return false;
     if (!session) return false;
-    if (recording) return busy();
     if (isShotEvent(input.event_type) && input.player_id) {
       if (shotKindOf(input.event_type) === "ft") {
         // Free throws are always taken from the same spot — no need to ask where it was shot from.
@@ -678,47 +760,29 @@ export function useLiveGame(
   }): Promise<boolean> {
     if (locked()) return false;
     if (!session) return false;
-    if (recording) return busy();
     if (FOUL_EVENTS.includes(input.event_type)) await stopClock(); // a foul always stops play
     const secs = input.clock_secs ?? Math.round(clockSecs);
-    const sig = `${input.event_type}|${input.player_id ?? ""}|${input.secondary_player_id ?? ""}|${input.shot_x ?? ""}|${input.shot_y ?? ""}|${input.description ?? ""}`;
-    setRecording(true);
-    try {
-      const { error } = await supabase.rpc("record_play", {
-        p_game_session_id:     session.id,
-        p_event_type:          input.event_type,
-        p_period:              session.current_period,
-        p_clock_time_secs:     secs,
-        p_is_home_team:        true,
-        p_points_delta:        POINTS_MAP[input.event_type] ?? 0,
-        p_player_id:           input.player_id ?? null,
-        p_secondary_player_id: input.secondary_player_id ?? null,
-        p_game_clock:          input.game_clock ?? formatClock(secs),
-        p_shot_x:              input.shot_x ?? null,
-        p_shot_y:              input.shot_y ?? null,
-        p_shot_zone:           input.shot_zone ?? null,
-        p_description:         input.description ?? null,
-        p_client_id:           clientIdFor(sig),
-      });
-
-      if (error) {
-        toast({ title: "Erro", description: playError(error.message), variant: "destructive" });
-        return false;
-      }
-      clientIdDone(sig);
-
-      await Promise.all([loadPlays(session.id), loadPlayerStats(session.id), loadSession()]);
-      const who = roster.find((p) => p.user_id === input.player_id);
-      const ast = input.secondary_player_id ? roster.find((p) => p.user_id === input.secondary_player_id) : null;
-      liveNotice(
-        `✓ ${who ? `#${who.jersey_number} ${who.user.name.split(" ")[0]} · ` : ""}${PLAY_LABEL[input.event_type] ?? input.event_type}` +
-        (input.description === BLOCKED_DESC ? " · bloqueado" : "") +
-        (ast ? ` · ast #${ast.jersey_number} ${ast.user.name.split(" ")[0]}` : isMadeShot(input.event_type) && shotKindOf(input.event_type) !== "ft" ? " · sem assistência" : ""),
-      );
-      return true;
-    } finally {
-      setRecording(false);
-    }
+    const who = roster.find((p) => p.user_id === input.player_id);
+    const ast = input.secondary_player_id ? roster.find((p) => p.user_id === input.secondary_player_id) : null;
+    const label =
+      `${who ? `#${who.jersey_number} ${who.user.name.split(" ")[0]} · ` : ""}${PLAY_LABEL[input.event_type] ?? input.event_type}` +
+      (input.description === BLOCKED_DESC ? " · bloqueado" : "") +
+      (ast ? ` · ast #${ast.jersey_number} ${ast.user.name.split(" ")[0]}` : isMadeShot(input.event_type) && shotKindOf(input.event_type) !== "ft" ? " · sem assistência" : "");
+    return enqueuePlay({
+      p_game_session_id:     session.id,
+      p_event_type:          input.event_type,
+      p_period:              session.current_period,
+      p_clock_time_secs:     secs,
+      p_is_home_team:        true,
+      p_points_delta:        POINTS_MAP[input.event_type] ?? 0,
+      p_player_id:           input.player_id ?? null,
+      p_secondary_player_id: input.secondary_player_id ?? null,
+      p_game_clock:          input.game_clock ?? formatClock(secs),
+      p_shot_x:              input.shot_x ?? null,
+      p_shot_y:              input.shot_y ?? null,
+      p_shot_zone:           input.shot_zone ?? null,
+      p_description:         input.description ?? null,
+    }, label);
   }
 
   // ── Opponent points ─────────────────────────────────────
@@ -733,7 +797,6 @@ export function useLiveGame(
   async function startOpponentShot(pts: 1 | 2 | 3, result: "made" | "miss"): Promise<void> {
     if (locked()) return;
     if (!session) return;
-    if (recording) { busy(); return; }
     const event_type = OPP_SHOT_TYPES[result][pts];
     const at = { clock_secs: Math.round(clockSecs), game_clock: formatClock(clockSecs) };
     if (pts === 1) {
@@ -758,7 +821,6 @@ export function useLiveGame(
   ): Promise<boolean> {
     if (locked()) return false;
     if (!session) return false;
-    if (recording) return busy();
     const kind = shotKindOf(eventType);
     const problem = spotError(kind, spot);
     if (problem) {
@@ -770,31 +832,19 @@ export function useLiveGame(
     const point = kind === "ft" ? FREE_THROW_POINT : spot;
     const label = made ? `Adversário +${pts}` : `Adversário falhou ${kind === "ft" ? "FT" : `${pts}PT`}`;
     const secs = at?.clock_secs ?? Math.round(clockSecs);
-    const sig = `opp|${eventType}|${point?.x ?? ""}|${point?.y ?? ""}`;
-    setRecording(true);
-    try {
-      const { error: oppErr } = await supabase.rpc("record_play", {
-        p_game_session_id: session.id,
-        p_event_type:      eventType,
-        p_period:          session.current_period,
-        p_clock_time_secs: secs,
-        p_is_home_team:    false,
-        p_points_delta:    made ? pts : 0,
-        p_game_clock:      at?.game_clock ?? formatClock(secs),
-        p_shot_x:          point?.x ?? null,
-        p_shot_y:          point?.y ?? null,
-        p_shot_zone:       kind === "ft" ? "free_throw" : point ? classifyShotZone(point.x, point.y) : null,
-        p_description:     label,
-        p_client_id:       clientIdFor(sig),
-      });
-      if (oppErr) { toast({ title: "Erro", description: playError(oppErr.message), variant: "destructive" }); return false; }
-      clientIdDone(sig);
-      await Promise.all([loadPlays(session.id), loadSession()]);
-      liveNotice(`✓ ${label}`);
-      return true;
-    } finally {
-      setRecording(false);
-    }
+    return enqueuePlay({
+      p_game_session_id: session.id,
+      p_event_type:      eventType,
+      p_period:          session.current_period,
+      p_clock_time_secs: secs,
+      p_is_home_team:    false,
+      p_points_delta:    made ? pts : 0,
+      p_game_clock:      at?.game_clock ?? formatClock(secs),
+      p_shot_x:          point?.x ?? null,
+      p_shot_y:          point?.y ?? null,
+      p_shot_zone:       kind === "ft" ? "free_throw" : point ? classifyShotZone(point.x, point.y) : null,
+      p_description:     label,
+    }, label);
   }
 
   // ── Opponent typed foul ─────────────────────────────────
@@ -804,30 +854,19 @@ export function useLiveGame(
   ): Promise<void> {
     if (locked()) return;
     if (!session) return;
-    if (recording) { busy(); return; }
     await stopClock(); // a foul always stops play
-    setRecording(true);
-    try {
-      const foulDescPt = type === "foul_def" ? "Falta defensiva" : type === "foul_of" ? "Falta ofensiva" : type === "foul_tec" ? "Falta técnica" : "Falta antidesportiva";
-      const foulDesc = type === "foul_def" ? "Defensive foul" : type === "foul_of" ? "Offensive foul" : type === "foul_tec" ? "Technical foul" : "Unsportsmanlike foul";
-      const { error: foulErr } = await supabase.rpc("record_play", {
-        p_game_session_id: session.id,
-        p_event_type:      type,
-        p_period:          session.current_period,
-        p_clock_time_secs: Math.round(clockSecs),
-        p_is_home_team:    false,
-        p_points_delta:    0,
-        p_game_clock:      formatClock(clockSecs),
-        p_description:     `Opponent · ${foulDesc}`,
-        p_client_id:       clientIdFor(`opp-foul:${type}`),
-      });
-      if (foulErr) { toast({ title: "Erro", description: foulErr.message, variant: "destructive" }); return; }
-      clientIdDone(`opp-foul:${type}`);
-      await Promise.all([loadPlays(session.id), loadSession()]);
-      liveNotice(`✓ Adversário · ${foulDescPt}`);
-    } finally {
-      setRecording(false);
-    }
+    const foulDescPt = type === "foul_def" ? "Falta defensiva" : type === "foul_of" ? "Falta ofensiva" : type === "foul_tec" ? "Falta técnica" : "Falta antidesportiva";
+    const foulDesc = type === "foul_def" ? "Defensive foul" : type === "foul_of" ? "Offensive foul" : type === "foul_tec" ? "Technical foul" : "Unsportsmanlike foul";
+    enqueuePlay({
+      p_game_session_id: session.id,
+      p_event_type:      type,
+      p_period:          session.current_period,
+      p_clock_time_secs: Math.round(clockSecs),
+      p_is_home_team:    false,
+      p_points_delta:    0,
+      p_game_clock:      formatClock(clockSecs),
+      p_description:     `Opponent · ${foulDesc}`,
+    }, `Adversário · ${foulDescPt}`);
   }
 
   // ── Opponent rebounds (typed) ───────────────────────────
@@ -835,55 +874,33 @@ export function useLiveGame(
   async function recordOpponentReb(type: "reb_off" | "reb_def"): Promise<void> {
     if (locked()) return;
     if (!session) return;
-    if (recording) { busy(); return; }
-    setRecording(true);
-    try {
-      const { error: rebErr } = await supabase.rpc("record_play", {
-        p_game_session_id: session.id,
-        p_event_type:      type === "reb_off" ? "rebound_off" : "rebound_def",
-        p_period:          session.current_period,
-        p_clock_time_secs: Math.round(clockSecs),
-        p_is_home_team:    false,
-        p_points_delta:    0,
-        p_game_clock:      formatClock(clockSecs),
-        p_description:     `Opponent · ${type === "reb_off" ? "Offensive rebound" : "Defensive rebound"}`,
-        p_client_id:       clientIdFor(`opp-reb:${type}`),
-      });
-      if (rebErr) { toast({ title: "Erro", description: rebErr.message, variant: "destructive" }); return; }
-      clientIdDone(`opp-reb:${type}`);
-      await Promise.all([loadPlays(session.id), loadSession()]);
-      liveNotice(`✓ Adversário · ${type === "reb_off" ? "OFF. REB" : "DEF. REB"}`);
-    } finally {
-      setRecording(false);
-    }
+    enqueuePlay({
+      p_game_session_id: session.id,
+      p_event_type:      type === "reb_off" ? "rebound_off" : "rebound_def",
+      p_period:          session.current_period,
+      p_clock_time_secs: Math.round(clockSecs),
+      p_is_home_team:    false,
+      p_points_delta:    0,
+      p_game_clock:      formatClock(clockSecs),
+      p_description:     `Opponent · ${type === "reb_off" ? "Offensive rebound" : "Defensive rebound"}`,
+    }, `Adversário · ${type === "reb_off" ? "OFF. REB" : "DEF. REB"}`);
   }
 
-  // ── Opponent turnover ────────────────────────────────────
+  // ── Opponent turnover ───────────────────────────────────
 
   async function recordOpponentTurnover(): Promise<void> {
     if (locked()) return;
     if (!session) return;
-    if (recording) { busy(); return; }
-    setRecording(true);
-    try {
-      const { error: tovErr } = await supabase.rpc("record_play", {
-        p_game_session_id: session.id,
-        p_event_type:      "turnover",
-        p_period:          session.current_period,
-        p_clock_time_secs: Math.round(clockSecs),
-        p_is_home_team:    false,
-        p_points_delta:    0,
-        p_game_clock:      formatClock(clockSecs),
-        p_description:     "Opponent · Turnover",
-        p_client_id:       clientIdFor("opp-tov"),
-      });
-      if (tovErr) { toast({ title: "Erro", description: tovErr.message, variant: "destructive" }); return; }
-      clientIdDone("opp-tov");
-      await Promise.all([loadPlays(session.id), loadSession()]);
-      liveNotice("✓ Adversário · Turnover");
-    } finally {
-      setRecording(false);
-    }
+    enqueuePlay({
+      p_game_session_id: session.id,
+      p_event_type:      "turnover",
+      p_period:          session.current_period,
+      p_clock_time_secs: Math.round(clockSecs),
+      p_is_home_team:    false,
+      p_points_delta:    0,
+      p_game_clock:      formatClock(clockSecs),
+      p_description:     "Opponent · Turnover",
+    }, "Adversário · Turnover");
   }
 
   // ── Substitution ────────────────────────────────────────
@@ -893,6 +910,7 @@ export function useLiveGame(
   async function substitutePlayer(inId: string, outId: string): Promise<void> {
     if (locked()) return;
     if (!session) return;
+    if (queueBlocks()) return;
     if (recording) { busy(); return; }
     await stopClock(); // a substitution always stops play
     setRecording(true);
@@ -984,6 +1002,7 @@ export function useLiveGame(
 
   async function setLineup(userIds: string[]): Promise<boolean> {
     if (locked()) return false;
+    if (queueBlocks()) return false;
     if (!session) {
       toast({ title: "Erro", description: "Jogo não encontrado.", variant: "destructive" });
       return false;
@@ -1040,6 +1059,7 @@ export function useLiveGame(
   async function callTimeout(team: "home" | "away"): Promise<void> {
     if (locked()) return;
     if (!session || recording) return;
+    if (queueBlocks()) return;
     await stopClock(); // a timeout always stops play
     setRecording(true);
     try {
@@ -1067,7 +1087,20 @@ export function useLiveGame(
   // Structural plays (substitutions, period end, game end, game start) also restore the state they changed.
 
   async function undoPlay(playId: string): Promise<boolean> {
-    if (!session || recording) return false;
+    if (!session) return false;
+    if (isPendingPlayId(playId)) {
+      // Jogada ainda na fila: basta tirá-la, desde que não esteja a meio do envio.
+      const cid = playId.slice(PENDING_PREFIX.length);
+      if (inFlightRef.current === cid) {
+        liveNotice("⏳ Esta jogada está a ser gravada. Tenta anular daqui a um instante.", "error");
+        return false;
+      }
+      setQueue(outboxRef.current.filter((i) => i.args.p_client_id !== cid));
+      liveNotice("↶ Jogada anulada");
+      return true;
+    }
+    if (recording) return false;
+    if (queueBlocks()) return false;
     const play = plays.find((p) => p.id === playId);
     if (!play) return false;
     const type = play.event_type as string;
@@ -1248,6 +1281,7 @@ export function useLiveGame(
   async function nextPeriod(): Promise<void> {
     if (locked()) return;
     if (!session) return;
+    if (queueBlocks()) return;
     const nextP = session.current_period + 1;
 
     // Stop clock
@@ -1312,6 +1346,7 @@ export function useLiveGame(
 
   async function finishGame(): Promise<boolean> {
     if (!session || session.status !== "live") return false;
+    if (queueBlocks()) return false;
 
     if (session.clock_running) await stopClock();
 
@@ -1428,9 +1463,46 @@ export function useLiveGame(
   const onCourt = roster.filter((p) => onCourtIds.includes(p.user_id));
   const bench = roster.filter((p) => !onCourtIds.includes(p.user_id));
 
+  // Jogadas ainda na fila entram já na lista e no resultado, para o marcador não parecer parado sem rede.
+  const savedIds = new Set(plays.map((p) => p.client_id).filter(Boolean));
+  const queued = outbox.filter((i) => !savedIds.has(i.args.p_client_id));
+  let viewSession = session;
+  let viewPlays = plays;
+  if (session && queued.length > 0) {
+    const extra = pendingPoints(queued);
+    viewSession = { ...session, home_score: session.home_score + extra.home, away_score: session.away_score + extra.away };
+    let home = session.home_score;
+    let away = session.away_score;
+    const pendingRows: PlayByPlay[] = queued.map(({ args, queuedAt }) => {
+      if (args.p_is_home_team) home += args.p_points_delta; else away += args.p_points_delta;
+      return {
+        id: PENDING_PREFIX + args.p_client_id,
+        game_session_id: args.p_game_session_id,
+        season_id: session.season_id ?? "",
+        period: args.p_period,
+        game_clock: args.p_game_clock,
+        clock_time_secs: args.p_clock_time_secs,
+        event_type: args.p_event_type as PlayEventType,
+        player_id: args.p_player_id ?? null,
+        secondary_player_id: args.p_secondary_player_id ?? null,
+        is_home_team: args.p_is_home_team,
+        points_delta: args.p_points_delta,
+        home_score_after: home,
+        away_score_after: away,
+        shot_x: args.p_shot_x ?? null,
+        shot_y: args.p_shot_y ?? null,
+        shot_zone: args.p_shot_zone ?? null,
+        description: args.p_description ?? null,
+        created_at: queuedAt,
+        client_id: args.p_client_id,
+      };
+    });
+    viewPlays = [...pendingRows.reverse(), ...plays]; // a lista vem da mais recente para a mais antiga
+  }
+
   return {
-    seasonId, session, roster, onCourt, bench, onCourtIds,
-    plays, playerStats, periodScores, clockSecs, stints,
+    seasonId, session: viewSession, roster, onCourt, bench, onCourtIds,
+    plays: viewPlays, playerStats, unsavedPlays: queued.length, periodScores, clockSecs, stints,
     loading, recording,
     startGame, startClock, stopClock, resetClock,
     recordPlay, pendingShot, confirmShot, cancelShot, recordOpponentPoints, recordOpponentMiss,
