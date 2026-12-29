@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { periodLabel } from "@/lib/stats/terminology";
 import { LiveConfirm } from "@/components/live/live-confirm";
 import { formatMinutes } from "@/lib/live/minutes";
 import type { GameSession, PlayByPlay, PlayEventType } from "@/types/database";
@@ -174,7 +175,7 @@ function Scoreboard1a({
           <span style={{ fontFamily: MONO, fontSize: 22, fontWeight: 700, color: "var(--muted)", paddingBottom: 4 }}>:</span>
           <div style={{ display: "flex", flexDirection: "column" }}>
             <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase", fontFamily: SANS }}>
-              PTS (OPP.)
+              PTS · ADV.
             </span>
             <span style={{ fontFamily: MONO, fontSize: 38, fontWeight: 700, lineHeight: 1, color: "var(--text)" }}>
               {session.away_score}
@@ -182,10 +183,10 @@ function Scoreboard1a({
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 2, paddingBottom: 4 }}>
             <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.08em", color: "var(--muted)", fontFamily: SANS }}>
-              OPP. REBOUNDS {awayRebOff + awayRebDef}
+              REB ADV. {awayRebOff + awayRebDef}
             </span>
             <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.08em", color: awayFouls >= 4 ? "var(--danger)" : "var(--muted)", fontFamily: SANS }}>
-              FOULS {awayFouls}/5
+              FALTAS {awayFouls}/5
               {awayFouls >= BONUS_THRESHOLD && (
                 <span style={{ marginLeft: 6, padding: "1px 6px", borderRadius: 999, background: "var(--danger)", color: "white", fontSize: 9, letterSpacing: "0.06em" }}>
                   BONUS
@@ -200,20 +201,20 @@ function Scoreboard1a({
       <Panel style={{ minWidth: 300, display: "flex", flexDirection: "column", gap: 8 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase", fontFamily: SANS }}>
-            PERIOD {session.current_period}
+            {periodLabel(session.current_period)}
           </span>
           <span style={{
             fontSize: 10, fontWeight: 800, borderRadius: 999, padding: "2px 8px",
             background: "var(--accentSoft)", color: "var(--accent)", letterSpacing: "0.08em",
             fontFamily: SANS,
           }}>
-            ● LIVE
+            ● AO VIVO
           </span>
         </div>
         <span style={{ fontFamily: MONO, fontSize: 32, fontWeight: 700, lineHeight: 1, color: "var(--text)" }}>
           {formatClock(clockSecs)}
         </span>
-        <div style={{ display: "flex", gap: 8 }}>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button
             onClick={running ? onStopClock : onStartClock}
             style={{
@@ -227,9 +228,11 @@ function Scoreboard1a({
           <PeriodBar period={session.current_period} homeScore={session.home_score} awayScore={session.away_score}
             onNextPeriod={onNextPeriod} onFinish={onFinish} />
         </div>
+        {/* Faltas de equipa e timeouts numa só linha (poupa altura ao painel de ações) */}
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: homeFouls >= 4 ? "var(--danger)" : "var(--muted)", textTransform: "uppercase", fontFamily: SANS }}>
-            TEAM FOULS {homeFouls}/5
+            FALTAS DE EQUIPA {homeFouls}/5
             {homeFouls >= BONUS_THRESHOLD && (
               <span style={{ marginLeft: 6, padding: "1px 6px", borderRadius: 999, background: "var(--danger)", color: "white", fontSize: 9, letterSpacing: "0.06em" }}>
                 BONUS
@@ -239,7 +242,7 @@ function Scoreboard1a({
           <Pips count={homeFouls} />
         </div>
         {onTimeout && (
-          <div style={{ display: "flex", gap: 8 }}>
+          <div style={{ display: "flex", gap: 8, flex: 1, minWidth: 240 }}>
             {(["home", "away"] as const).map((team) => {
               const used = team === "home" ? homeTimeouts : awayTimeouts;
               const exhausted = used >= timeoutsMax;
@@ -262,6 +265,7 @@ function Scoreboard1a({
             })}
           </div>
         )}
+        </div>
       </Panel>
     </div>
   );
@@ -270,7 +274,7 @@ function Scoreboard1a({
 // ── Opponent bar ───────────────────────────────────────────────────────────────
 
 function OpponentBar({
-  session, awayFouls, awayRebOff, awayRebDef, awayTurnovers, recording,
+  awayTurnovers, recording,
   onRecordOpponentPoints, onRecordOpponentMiss, onRecordOpponentFoul, onRecordOpponentReb, onRecordOpponentTurnover,
 }: {
   session: GameSession; awayFouls: number; awayRebOff: number; awayRebDef: number; awayTurnovers: number; recording: boolean;
@@ -297,19 +301,9 @@ function OpponentBar({
   return (
     <Panel>
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", gap: 16 }}>
-        {/* Title */}
-        <div style={{ minWidth: 160 }}>
-          <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: "0.08em", color: "var(--text)", fontFamily: SANS }}>
-            OPPONENT · PTS
-          </div>
-          <div style={{ fontSize: 11, color: "var(--muted)", fontFamily: SANS, marginTop: 2 }}>
-            {session.away_score} in game · no individual tracking
-          </div>
-        </div>
-
         {/* Points */}
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase", fontFamily: SANS }}>PONTOS</span>
+          <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase", fontFamily: SANS }}>PONTOS DO ADVERSÁRIO</span>
           <div style={{ display: "flex", gap: 6 }}>
             {([1, 2, 3] as const).map(pts => (
               <button key={pts} onClick={() => onRecordOpponentPoints(pts)} disabled={recording}
@@ -347,27 +341,14 @@ function OpponentBar({
           <div style={{ display: "flex", gap: 6 }}>
             {(["foul_def","foul_of","foul_tec","foul_anti"] as FoulType[]).map((t, i) => (
               <button key={t} onClick={() => onRecordOpponentFoul(t)} disabled={recording}
+                title={["Falta defensiva","Falta ofensiva","Falta técnica","Falta antidesportiva"][i]}
                 style={{ ...dangerBtn, padding: "0 12px" }}>
-                {["DEFENSIVA","OFENSIVA","TÉCNICA","ANTIDESP."][i]}
+                {["DEF.","OF.","TÉC.","ANTI."][i]}
               </button>
             ))}
           </div>
         </div>
 
-        <div style={{ flex: 1 }} />
-
-        {/* Pips */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-end" }}>
-          <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: awayFouls >= 4 ? "var(--danger)" : "var(--muted)", textTransform: "uppercase", fontFamily: SANS }}>
-            TEAM FOULS {awayFouls}/5
-            {awayFouls >= BONUS_THRESHOLD && (
-              <span style={{ marginLeft: 6, padding: "1px 6px", borderRadius: 999, background: "var(--danger)", color: "white", fontSize: 9, letterSpacing: "0.06em" }}>
-                BONUS
-              </span>
-            )}
-          </span>
-          <Pips count={awayFouls} />
-        </div>
       </div>
     </Panel>
   );
@@ -399,7 +380,7 @@ function ActionPanel({
 
   return (
     <div style={{
-      width: 300, flexShrink: 0, height: "100%",
+      width: 340, flexShrink: 0, height: "100%",
       background: "var(--panel)", border: "1px solid var(--line)",
       borderRadius: 16, padding: 12,
       display: "flex", flexDirection: "column", gap: 8, minHeight: 0,
@@ -411,18 +392,13 @@ function ActionPanel({
           {" "}{player.user.name}
         </div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 4, flexShrink: 0 }}>
-          <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text)", fontFamily: SANS }}>
-            — Nenhum jogador escolhido
-          </span>
-          <span style={{ fontSize: 11, color: "var(--muted)", fontFamily: SANS }}>
-            Toca num jogador em campo
-          </span>
+        <div style={{ fontSize: 13, fontWeight: 700, color: "var(--muted)", fontFamily: SANS, flexShrink: 0 }}>
+          ← Toca num jogador em campo
         </div>
       )}
 
-      {/* 2-column grid of action buttons, filling the remaining height */}
-      <div style={{ flex: 1, minHeight: 0, display: "grid", gridTemplateColumns: "1fr 1fr", gridAutoRows: "1fr", gap: 6 }}>
+      {/* 3 colunas de ações (6 linhas em vez de 8): cabem sem scroll num tablet deitado */}
+      <div style={{ flex: 1, minHeight: 0, display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gridAutoRows: "1fr", gap: 6 }}>
         {ACTIONS.map((a) => (
           <button
             key={a.event}
@@ -511,7 +487,7 @@ export function Layout1a({
       {/* ON COURT section — fills whatever height remains, no scrolling */}
       <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
         <SectionLabel>
-          ON COURT · {onCourt.length}/5 · tap a player, then an action
+          EM CAMPO · {onCourt.length}/5 · toca num jogador e depois na ação
         </SectionLabel>
 
         <div style={{ flex: 1, minHeight: 0, display: "flex", gap: 14, alignItems: "stretch" }}>

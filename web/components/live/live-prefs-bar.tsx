@@ -18,109 +18,84 @@ interface LivePrefsBarProps {
   onOpenShare: () => void;
   onOpenHistory?: () => void;
   onOpenTutorial?: () => void;
+  /** Sai do marcador (o marcador ocupa o ecrã todo, sem o menu da app). */
+  onExit?: () => void;
 }
 
-export function LivePrefsBar({ prefs, onSetLayout, onSetDark, onToggleFullscreen, onOpenSummary, onOpenShare, onOpenHistory, onOpenTutorial }: LivePrefsBarProps) {
+export function LivePrefsBar({ prefs, onSetLayout, onSetDark, onToggleFullscreen, onOpenSummary, onOpenShare, onOpenHistory, onOpenTutorial, onExit }: LivePrefsBarProps) {
+  // Uma só linha, sem quebrar: cada píxel de altura conta para o painel de ações caber sem scroll.
   const groupStyle: React.CSSProperties = {
-    display: "flex", alignItems: "center", gap: 4,
-    background: "oklch(0.94 0.006 250)", borderRadius: 13, padding: 5,
+    display: "flex", alignItems: "center", gap: 2, flexShrink: 0,
+    background: "oklch(0.94 0.006 250)", borderRadius: 11, padding: 3,
   };
   const btnBase: React.CSSProperties = {
     fontFamily: SANS, fontSize: 12, fontWeight: 700,
     border: "none", cursor: "pointer", borderRadius: 9,
-    padding: "0 12px", minHeight: 48, transition: "all 0.12s",
-    letterSpacing: "0.01em",
+    padding: "0 11px", minHeight: 44, transition: "all 0.12s",
+    letterSpacing: "0.01em", whiteSpace: "nowrap", flexShrink: 0,
   };
   const activeBtn: React.CSSProperties = {
-    ...btnBase, background: "oklch(0.22 0.02 250)", color: "white",
+    ...btnBase, minHeight: 38, background: "oklch(0.22 0.02 250)", color: "white",
   };
   const inactiveBtn: React.CSSProperties = {
-    ...btnBase, background: "transparent", color: "oklch(0.4 0.02 250)",
+    ...btnBase, minHeight: 38, background: "transparent", color: "oklch(0.4 0.02 250)",
+  };
+  const outlineBtn: React.CSSProperties = {
+    ...btnBase, background: "oklch(1 0 0)", border: "1px solid oklch(0.8 0.01 250)",
+    color: "oklch(0.3 0.02 250)",
   };
   return (
     <div style={{
-      display: "flex", alignItems: "center", gap: 12,
-      padding: "8px 16px",
+      display: "flex", alignItems: "center", gap: 8,
+      padding: "6px 12px",
       background: "oklch(0.98 0.004 250)",
       borderBottom: "1px solid oklch(0.9 0.006 250)",
       fontFamily: SANS,
-      flexWrap: "wrap",
+      flexWrap: "nowrap", overflowX: "auto", flexShrink: 0,
     }}>
-      {/* Left label */}
-      <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.12em", color: "oklch(0.55 0.015 250)", textTransform: "uppercase", whiteSpace: "nowrap" }}>
-        MODO DE REGISTO
-      </span>
-      <span style={{ fontSize: 12, fontWeight: 700, color: "oklch(0.3 0.02 250)", whiteSpace: "nowrap" }}>
-        {MODES.find(m => m.id === prefs.layout)?.label}
-      </span>
+      {onExit && (
+        <button onClick={onExit} title="Voltar ao jogo na app" style={outlineBtn}>
+          ← Sair
+        </button>
+      )}
 
-      <div style={{ flex: 1 }} />
-
-      {/* Mode buttons */}
-      <div style={groupStyle}>
+      {/* Modo de registo */}
+      <div style={groupStyle} role="group" aria-label="Modo de registo">
         {MODES.map((m) => (
-          <button key={m.id} onClick={() => onSetLayout(m.id)}
+          <button key={m.id} onClick={() => onSetLayout(m.id)} aria-pressed={prefs.layout === m.id}
             style={prefs.layout === m.id ? activeBtn : inactiveBtn}>
             {m.label}
           </button>
         ))}
       </div>
 
-      {/* Theme buttons */}
-      <div style={groupStyle}>
-        <button onClick={() => onSetDark(false)}
-          style={!prefs.dark ? activeBtn : inactiveBtn} title="Tema claro">
-          ☀ Claro
-        </button>
-        <button onClick={() => onSetDark(true)}
-          style={prefs.dark ? activeBtn : inactiveBtn} title="Tema escuro">
-          ☾ Escuro
-        </button>
-      </div>
+      <div style={{ flex: 1 }} />
+
+      <button onClick={() => onSetDark(!prefs.dark)} style={outlineBtn}
+        title={prefs.dark ? "Passar ao tema claro" : "Passar ao tema escuro"}>
+        {prefs.dark ? "☀ Claro" : "☾ Escuro"}
+      </button>
 
       {onOpenTutorial && (
-        <button onClick={onOpenTutorial} title="Tutorial: como usar o live e tirar dúvidas"
-          style={{
-            ...btnBase, background: "oklch(1 0 0)", border: "1px solid oklch(0.8 0.01 250)",
-            color: "oklch(0.3 0.02 250)",
-          }}>
-          ❓ Tutorial
+        <button onClick={onOpenTutorial} title="Tutorial: como usar o live e tirar dúvidas" style={outlineBtn}>
+          ❓ Ajuda
         </button>
       )}
 
-      {/* Summary + share + fullscreen icon buttons */}
       {onOpenHistory && (
-        <button onClick={onOpenHistory} title="Todas as jogadas · filtrar por período · anular qualquer jogada"
-          style={{
-            ...btnBase, background: "oklch(1 0 0)", border: "1px solid oklch(0.8 0.01 250)",
-            color: "oklch(0.3 0.02 250)",
-          }}>
-          ↶ Histórico / Anular
+        <button onClick={onOpenHistory} title="Todas as jogadas · filtrar por período · anular qualquer jogada" style={outlineBtn}>
+          ↶ Histórico
         </button>
       )}
-      <button onClick={onOpenSummary} title="Resumo estatístico, mapa de lançamentos e análise por IA" aria-label="Resumo estatístico"
-        style={{
-          ...btnBase, borderRadius: 10,
-          background: "oklch(1 0 0)", border: "1px solid oklch(0.8 0.01 250)",
-          color: "oklch(0.3 0.02 250)",
-        }}>
+      <button onClick={onOpenSummary} title="Resumo estatístico, mapa de lançamentos e análise por IA" style={outlineBtn}>
         ▤ Resumo
       </button>
-      <button onClick={onOpenShare} title="Exportar o resultado" aria-label="Exportar"
-        style={{
-          ...btnBase, borderRadius: 10,
-          background: "oklch(0.33 0.1 145)", border: "none",
-          color: "oklch(0.9 0.12 145)",
-          fontSize: 14,
-        }}>
+      <button onClick={onOpenShare} title="Exportar o resultado"
+        style={{ ...btnBase, background: "oklch(0.33 0.1 145)", color: "oklch(0.9 0.12 145)" }}>
         ↗ Exportar
       </button>
-      <button onClick={onToggleFullscreen} title="Ecrã cheio" aria-label="Ecrã cheio"
-        style={{
-          ...btnBase, borderRadius: 10,
-          background: "oklch(0.22 0.02 250)", border: "none",
-          color: "white",
-        }}>
+      <button onClick={onToggleFullscreen} title="Ecrã cheio"
+        style={{ ...btnBase, background: "oklch(0.22 0.02 250)", color: "white" }}>
         ⤢ Ecrã cheio
       </button>
     </div>

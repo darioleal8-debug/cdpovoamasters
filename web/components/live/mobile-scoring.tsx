@@ -50,6 +50,8 @@ export interface MobileScoringScreenProps {
   onFinish?: () => void;
   /** Abre o tutorial do live (janela da página). */
   onOpenTutorial?: () => void;
+  /** Abre o histórico completo (filtrar e anular jogadas). */
+  onOpenHistory?: () => void;
 }
 
 // ── Module-level constants ────────────────────────────────────────────────────
@@ -114,7 +116,7 @@ function PlayerRow({ player, pts, fouls, secs, isSelected, isSubTarget, isPendin
       onClick={onClick}
       style={{
         display: "flex", alignItems: "center", gap: 8,
-        padding: "0 10px", width: "100%", minHeight: 52,
+        padding: "0 10px", width: "100%", minHeight: 44,
         borderRadius: 9, cursor: "pointer", textAlign: "left",
         transition: "background 0.1s", fontFamily: SANS,
         background: isSelected ? "var(--accentSoft)" : "var(--panel)",
@@ -201,7 +203,7 @@ function ActionButton({ event: _event, label, sub, actionStyle, enabled, onClick
 
 // ── Main component ────────────────────────────────────────────────────────────
 
-export function MobileScoringScreen({ game, userId: _userId, clubName = "Home", onNextPeriod, onFinish, onOpenTutorial }: MobileScoringScreenProps) {
+export function MobileScoringScreen({ game, userId: _userId, clubName = "Home", onNextPeriod, onFinish, onOpenTutorial, onOpenHistory }: MobileScoringScreenProps) {
   const {
     session, roster, onCourt, bench, plays, stints, clockSecs, recording,
     recordPlay, recordOpponentPoints, recordOpponentMiss, recordOpponentFoul, recordOpponentReb, recordOpponentTurnover,
@@ -362,7 +364,7 @@ export function MobileScoringScreen({ game, userId: _userId, clubName = "Home", 
             fontFamily: SANS, fontSize: 10, fontWeight: 800, flexShrink: 0,
           } as React.CSSProperties}
         >
-          OPP
+          ADV.
         </button>
       </div>
 
@@ -437,14 +439,14 @@ export function MobileScoringScreen({ game, userId: _userId, clubName = "Home", 
           width: "40%", minWidth: 150, maxWidth: 240,
           borderRight: "1px solid var(--line)",
           overflowY: "auto", padding: 6,
-          display: "flex", flexDirection: "column", gap: 4,
+          display: "flex", flexDirection: "column", gap: 3,
         }}>
           {/* EM CAMPO label */}
           <div style={{
             fontSize: 9, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)",
             textTransform: "uppercase", padding: "0 4px 2px", flexShrink: 0,
           }}>
-            ON COURT {onCourt.length}/5
+            EM CAMPO {onCourt.length}/5
             {pendingIn && (
               <span style={{ color: "var(--accent)" }}> · toca para substituir</span>
             )}
@@ -523,8 +525,8 @@ export function MobileScoringScreen({ game, userId: _userId, clubName = "Home", 
             ))}
           </div>
 
-          {/* Stats: 3 cols */}
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 4 }}>
+          {/* Stats: 5 colunas, uma só linha (cabe tudo num telemóvel deitado) */}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 4 }}>
             {STAT_ACTIONS.map((a) => (
               <ActionButton
                 key={a.event} event={a.event} label={a.label}
@@ -567,6 +569,19 @@ export function MobileScoringScreen({ game, userId: _userId, clubName = "Home", 
               {tab === "banco" ? `BANCO (${bench.length})` : `JOGADAS (${plays.length})`}
             </button>
           ))}
+          {onOpenHistory && (
+            <button
+              onClick={onOpenHistory}
+              style={{
+                flex: 1, height: 36, border: "none", borderLeft: "1px solid var(--line)", cursor: "pointer",
+                background: "var(--panel)", color: "var(--text)",
+                fontFamily: SANS, fontSize: 9, fontWeight: 800,
+                letterSpacing: "0.08em", textTransform: "uppercase",
+              } as React.CSSProperties}
+            >
+              ↶ Histórico / Anular
+            </button>
+          )}
         </div>
 
         {/* Banco tab content */}
@@ -653,7 +668,7 @@ export function MobileScoringScreen({ game, userId: _userId, clubName = "Home", 
             <div style={{ fontSize: 13, fontWeight: 800, color: "var(--text)" }}>
               {session?.opponent_name
                 ? `${clubName} vs ${session.opponent_name}`
-                : "Live game"
+                : "Jogo ao vivo"
               }
             </div>
 
@@ -681,7 +696,7 @@ export function MobileScoringScreen({ game, userId: _userId, clubName = "Home", 
                 fontSize: 9, fontWeight: 800, letterSpacing: "0.1em",
                 color: "var(--muted)", textTransform: "uppercase", marginBottom: 8,
               }}>
-                OPP. REBOUNDS
+                REBOUNDS ADV.
               </div>
               <div style={{ display: "flex", gap: 8 }}>
                 {(["reb_off", "reb_def"] as const).map((t) => (
@@ -716,7 +731,7 @@ export function MobileScoringScreen({ game, userId: _userId, clubName = "Home", 
                         color: exhausted ? "var(--danger)" : "var(--text)", cursor: "pointer",
                         fontFamily: SANS, fontSize: 11, fontWeight: 700,
                       } as React.CSSProperties}>
-                        {team === "home" ? "US" : "OPP"} ({used}/{timeoutsMax})
+                        {team === "home" ? "NÓS" : "ADV."} ({used}/{timeoutsMax})
                       </button>
                     );
                   })}
@@ -729,7 +744,7 @@ export function MobileScoringScreen({ game, userId: _userId, clubName = "Home", 
                 fontSize: 9, fontWeight: 800, letterSpacing: "0.1em",
                 color: "var(--muted)", textTransform: "uppercase", marginBottom: 8,
               }}>
-                TEAM FOULS
+                FALTAS DE EQUIPA
               </div>
               <div style={{ display: "flex", gap: 16, fontFamily: SANS }}>
                 <div>
@@ -743,7 +758,7 @@ export function MobileScoringScreen({ game, userId: _userId, clubName = "Home", 
                   </div>
                 </div>
                 <div>
-                  <div style={{ fontSize: 10, color: "var(--muted)", maxWidth: 110, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{session?.opponent_name || "OPP"}</div>
+                  <div style={{ fontSize: 10, color: "var(--muted)", maxWidth: 110, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{session?.opponent_name || "ADVERSÁRIO"}</div>
                   <div style={{
                     fontFamily: MONO, fontSize: 24, fontWeight: 700,
                     color: awayFouls >= 4 ? "var(--danger)" : "var(--text)",

@@ -122,7 +122,8 @@ export default function LiveGamePage() {
   // ── Modo de marcação mobile: landscape + fullscreen OU telemóvel em landscape ──
   // Só telemóveis em landscape usam o ecrã mobile; em tablet (fullscreen ou não) mantém-se o template escolhido.
   const isMobileScoring = isLandscape && isMobileHeight;
-  const needsRotate = isFullscreen && !isLandscape && isNarrow;
+  // Telemóvel ao alto: os layouts de tablet não cabem, pede-se para rodar (com ou sem ecrã cheio).
+  const needsRotate = !isLandscape && isNarrow;
 
   // ── Event data (opponent, game_type, etc.) ───────────────
   const [isFriendly, setIsFriendly] = useState(false);
@@ -326,9 +327,14 @@ export default function LiveGamePage() {
         background: "var(--bg)",
         color: "var(--text)",
         fontFamily: SANS,
-        minHeight: isFullscreen ? "100vh" : "100%",
-        height: isFullscreen ? "100vh" : undefined,
-        overflowY: isFullscreen ? "auto" : undefined,
+        // Durante o jogo o marcador tapa o menu e o cabeçalho da app: o ecrã é todo dele.
+        ...(isLive && !isFullscreen
+          ? { position: "fixed", inset: 0, zIndex: 60, height: "100dvh", overflowY: "auto" }
+          : {
+              minHeight: isFullscreen ? "100vh" : "100%",
+              height: isFullscreen ? "100vh" : undefined,
+              overflowY: isFullscreen ? "auto" : undefined,
+            }),
         display: "flex",
         flexDirection: "column",
         userSelect: "none",
@@ -407,6 +413,7 @@ export default function LiveGamePage() {
           onOpenShare={() => setShareOpen(true)}
           onOpenHistory={session ? () => setHistoryOpen(true) : undefined}
           onOpenTutorial={() => setTutorialOpen(true)}
+          onExit={isLive ? () => router.push(`/jogos/${params.eventId}`) : undefined}
         />
       )}
 
@@ -455,7 +462,8 @@ export default function LiveGamePage() {
       {isMobileScoring && isLive && session && user && (
         <MobileScoringScreen game={game} userId={user.id} clubName={clubName}
           onNextPeriod={handleNextPeriod} onFinish={() => setFinishDialog(true)}
-          onOpenTutorial={() => setTutorialOpen(true)} />
+          onOpenTutorial={() => setTutorialOpen(true)}
+          onOpenHistory={() => setHistoryOpen(true)} />
       )}
 
       {/* Prompt de rotação (portrait + fullscreen) */}
@@ -558,20 +566,6 @@ export default function LiveGamePage() {
         />
       )}
 
-      {/* ── Play history (full list, filter by period, undo any play) ── */}
-      {isMobileScoring && session && !historyOpen && !pendingShot && (
-        <button
-          onClick={() => setHistoryOpen(true)}
-          style={{
-            position: "fixed", left: 12, bottom: 12, zIndex: 150,
-            padding: "10px 16px", borderRadius: 999, fontSize: 13, fontWeight: 800, fontFamily: SANS,
-            border: "1px solid var(--line)", background: "var(--panel, var(--bg))", color: "var(--text)",
-            boxShadow: "0 2px 10px rgba(0,0,0,0.3)", cursor: "pointer",
-          }}
-        >
-          ↶ Histórico / Anular
-        </button>
-      )}
       {historyOpen && session && (
         <PlayHistory plays={plays} roster={roster} recording={recording} onUndoPlay={undoPlay} onClose={() => setHistoryOpen(false)} />
       )}

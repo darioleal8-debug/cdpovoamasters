@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { periodLabel } from "@/lib/stats/terminology";
 import { formatMinutes } from "@/lib/live/minutes";
 import type { GameSession, PlayByPlay, PlayEventType } from "@/types/database";
 import type { PlayerWithUser } from "@/types/database";
@@ -121,7 +122,7 @@ export function Layout1b({
     const active = selectedAction === a.event;
     return {
       display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
-      gap: 2, height: 62, borderRadius: 10, border: "1px solid", cursor: "pointer",
+      gap: 2, height: 56, borderRadius: 10, border: "1px solid", cursor: "pointer",
       fontFamily: SANS, transition: "all 0.1s",
       ...(a.style === "accent" ? {
         background: active ? "var(--accent)" : "var(--accentSoft)",
@@ -155,14 +156,14 @@ export function Layout1b({
             </div>
             <span style={{ fontFamily: MONO, fontSize: 24, color: "var(--muted)", alignSelf: "flex-end", paddingBottom: 4 }}>:</span>
             <div style={{ display: "flex", flexDirection: "column" }}>
-              <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase", maxWidth: 180, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={session.opponent_name}>{session.opponent_name || "OPPONENT"}</span>
+              <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase", maxWidth: 180, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={session.opponent_name}>{session.opponent_name || "ADVERSÁRIO"}</span>
               <span style={{ fontFamily: MONO, fontSize: 42, fontWeight: 700, lineHeight: 1, color: "var(--text)" }}>{session.away_score}</span>
             </div>
           </div>
 
           {/* Period + Clock */}
           <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase" }}>PERIOD {session.current_period}</span>
+            <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase" }}>{periodLabel(session.current_period)}</span>
             <span style={{ fontFamily: MONO, fontSize: 36, fontWeight: 700, lineHeight: 1, color: "var(--text)" }}>{formatClock(clockSecs)}</span>
           </div>
 
@@ -179,41 +180,37 @@ export function Layout1b({
           {/* Team fouls */}
           <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-end" }}>
             <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: homeFouls >= 4 ? "var(--danger)" : "var(--muted)", textTransform: "uppercase" }}>
-              TEAM FOULS {homeFouls}/5{homeFouls >= BONUS_THRESHOLD && <span style={{ marginLeft: 6, padding: "1px 6px", borderRadius: 999, background: "var(--danger)", color: "white", fontSize: 9 }}>BONUS</span>}
+              FALTAS DE EQUIPA {homeFouls}/5{homeFouls >= BONUS_THRESHOLD && <span style={{ marginLeft: 6, padding: "1px 6px", borderRadius: 999, background: "var(--danger)", color: "white", fontSize: 9 }}>BONUS</span>}
             </span>
             <Pips count={homeFouls} />
           </div>
 
           {/* Opponent compact */}
           <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase" }}>OPP. REB {awayRebOff + awayRebDef}</span>
+            <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase" }}>REB ADV. {awayRebOff + awayRebDef}</span>
             <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: awayFouls >= 4 ? "var(--danger)" : "var(--muted)", textTransform: "uppercase" }}>
-              OPP. FOULS {awayFouls}/5{awayFouls >= BONUS_THRESHOLD && <span style={{ marginLeft: 6, padding: "1px 6px", borderRadius: 999, background: "var(--danger)", color: "white", fontSize: 9 }}>BONUS</span>}
+              FALTAS ADV. {awayFouls}/5{awayFouls >= BONUS_THRESHOLD && <span style={{ marginLeft: 6, padding: "1px 6px", borderRadius: 999, background: "var(--danger)", color: "white", fontSize: 9 }}>BONUS</span>}
             </span>
           </div>
         </div>
       </div>
 
       {/* Opponent bar */}
-      <div style={{ background: "var(--panel)", border: "1px solid var(--line)", borderRadius: 16, padding: "12px 18px" }}>
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", gap: 16 }}>
-          <div style={{ minWidth: 160 }}>
-            <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: "0.08em", color: "var(--text)" }}>ADVERSÁRIO · PTS</div>
-            <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>{session.away_score} in game · no individual tracking</div>
-          </div>
+      <div style={{ background: "var(--panel)", border: "1px solid var(--line)", borderRadius: 16, padding: "10px 16px" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", gap: 14 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase" }}>PONTOS</span>
+            <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase" }}>PONTOS DO ADVERSÁRIO</span>
             <div style={{ display: "flex", gap: 6 }}>
               {([1,2,3] as const).map(pts => (
                 <button key={pts} onClick={() => onRecordOpponentPoints(pts)} disabled={recording}
-                  style={{ width: 48, height: 46, borderRadius: 10, border: "1px solid var(--line)", background: "var(--chip)", color: "var(--text)", fontFamily: SANS, fontWeight: 800, fontSize: 13, cursor: "pointer" }}>
+                  style={{ width: 48, height: 44, borderRadius: 10, border: "1px solid var(--line)", background: "var(--chip)", color: "var(--text)", fontFamily: SANS, fontWeight: 800, fontSize: 13, cursor: "pointer" }}>
                   +{pts}
                 </button>
               ))}
               {([1,2,3] as const).map(pts => (
                 <button key={`miss${pts}`} onClick={() => onRecordOpponentMiss(pts)} disabled={recording}
                   title={`Adversário falhou ${pts === 1 ? "lance livre (FT)" : `${pts}PT`}`}
-                  style={{ width: 48, height: 46, borderRadius: 10, border: "1px solid var(--danger, #dc2626)", background: "var(--dangerSoft, transparent)", color: "var(--danger, #dc2626)", fontFamily: SANS, fontWeight: 800, fontSize: 13, cursor: "pointer" }}>
+                  style={{ width: 48, height: 44, borderRadius: 10, border: "1px solid var(--danger, #dc2626)", background: "var(--dangerSoft, transparent)", color: "var(--danger, #dc2626)", fontFamily: SANS, fontWeight: 800, fontSize: 13, cursor: "pointer" }}>
                   ✕{pts}
                 </button>
               ))}
@@ -224,7 +221,7 @@ export function Layout1b({
             <div style={{ display: "flex", gap: 6 }}>
               {(["reb_off","reb_def"] as const).map((t, i) => (
                 <button key={t} onClick={() => onRecordOpponentReb(t)} disabled={recording}
-                  style={{ padding: "0 12px", height: 46, borderRadius: 10, border: "1px solid var(--line)", background: "var(--chip)", color: "var(--text)", fontFamily: SANS, fontWeight: 800, fontSize: 13, cursor: "pointer" }}>
+                  style={{ padding: "0 12px", height: 44, borderRadius: 10, border: "1px solid var(--line)", background: "var(--chip)", color: "var(--text)", fontFamily: SANS, fontWeight: 800, fontSize: 13, cursor: "pointer" }}>
                   {["OFF. REB","DEF. REB"][i]}
                 </button>
               ))}
@@ -233,7 +230,7 @@ export function Layout1b({
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase" }}>TURNOVERS</span>
             <button onClick={() => onRecordOpponentTurnover()} disabled={recording}
-              style={{ padding: "0 12px", height: 46, borderRadius: 10, border: "1px solid var(--line)", background: "var(--chip)", color: "var(--text)", fontFamily: SANS, fontWeight: 800, fontSize: 13, cursor: "pointer" }}>
+              style={{ padding: "0 12px", height: 44, borderRadius: 10, border: "1px solid var(--line)", background: "var(--chip)", color: "var(--text)", fontFamily: SANS, fontWeight: 800, fontSize: 13, cursor: "pointer" }}>
               TURNOVER ({awayTurnovers})
             </button>
           </div>
@@ -242,18 +239,11 @@ export function Layout1b({
             <div style={{ display: "flex", gap: 6 }}>
               {(["foul_def","foul_of","foul_tec","foul_anti"] as FoulType[]).map((t, i) => (
                 <button key={t} onClick={() => onRecordOpponentFoul(t)} disabled={recording}
-                  style={{ padding: "0 12px", height: 46, borderRadius: 10, border: "1px solid var(--danger)", background: "var(--dangerSoft)", color: "var(--danger)", fontFamily: SANS, fontWeight: 800, fontSize: 13, cursor: "pointer" }}>
-                  {["DEFENSIVA","OFENSIVA","TÉCNICA","ANTIDESP."][i]}
+                  style={{ padding: "0 12px", height: 44, borderRadius: 10, border: "1px solid var(--danger)", background: "var(--dangerSoft)", color: "var(--danger)", fontFamily: SANS, fontWeight: 800, fontSize: 13, cursor: "pointer" }}>
+                  {["DEF.","OF.","TÉC.","ANTI."][i]}
                 </button>
               ))}
             </div>
-          </div>
-          <div style={{ flex: 1 }} />
-          <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-end" }}>
-            <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", color: awayFouls >= 4 ? "var(--danger)" : "var(--muted)", textTransform: "uppercase" }}>
-              TEAM FOULS {awayFouls}/5{awayFouls >= BONUS_THRESHOLD && <span style={{ marginLeft: 6, padding: "1px 6px", borderRadius: 999, background: "var(--danger)", color: "white", fontSize: 9 }}>BONUS</span>}
-            </span>
-            <Pips count={awayFouls} />
           </div>
         </div>
       </div>
@@ -261,13 +251,10 @@ export function Layout1b({
       {/* Action grid — 6 cols for rows 1+2, 4 cols for fouls */}
       <div>
         <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase", marginBottom: 8 }}>
-          1 · WHAT HAPPENED?{" "}
-          <span style={{ fontWeight: 600, textTransform: "none", letterSpacing: 0, fontSize: 11 }}>
-            (fouls: defensive, offensive, technical, unsportsmanlike, drawn)
-          </span>
+          1 · O que aconteceu?
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: 6 }}>
-          {ACTIONS.filter(a => !a.event.startsWith("foul")).map((a) => (
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(8, 1fr)", gap: 6 }}>
+          {ACTIONS.map((a) => (
             <button key={a.event}
               onClick={() => setSelectedAction(prev => prev === a.event ? null : a.event)}
               style={actionBtnStyle(a)}>
@@ -276,22 +263,12 @@ export function Layout1b({
             </button>
           ))}
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 6, marginTop: 6 }}>
-          {ACTIONS.filter(a => a.event.startsWith("foul")).map((a) => (
-            <button key={a.event}
-              onClick={() => setSelectedAction(prev => prev === a.event ? null : a.event)}
-              style={actionBtnStyle(a)}>
-              <span style={{ fontSize: 14, fontWeight: 800 }}>{a.label}</span>
-              <span style={{ fontSize: 9, fontWeight: 800, letterSpacing: "0.06em", opacity: 0.75 }}>{a.sub}</span>
-            </button>
-          ))}
-        </div>
       </div>
 
       {/* Player row */}
       <div>
         <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase", marginBottom: 8 }}>
-          2 · WHICH PLAYER?{" "}
+          2 · Que jogador?{" "}
           <span style={{ fontWeight: 600, textTransform: "none", letterSpacing: 0 }}>
             {selectedAction ? "" : "Escolhe primeiro uma ação em cima"}
           </span>
@@ -306,14 +283,14 @@ export function Layout1b({
             return (
               <button key={player.user_id} onClick={() => handlePlayerTap(player)}
                 style={{
-                  display: "flex", flexDirection: "column", alignItems: "center", gap: 6,
-                  minWidth: 120, minHeight: 118, padding: "12px 10px", borderRadius: 14,
+                  display: "flex", flexDirection: "column", alignItems: "center", gap: 3,
+                  minWidth: 120, minHeight: 96, padding: "8px 10px", borderRadius: 14,
                   border: isPending ? "2px dashed var(--accent)" : "2px solid var(--line)",
                   background: "var(--panel)", cursor: selectedAction ? "pointer" : "default",
                   opacity: selectedAction || pendingIn ? 1 : 0.6,
                   transition: "all 0.1s", fontFamily: SANS,
                 }}>
-                <span style={{ fontFamily: MONO, fontSize: 28, fontWeight: 700, color: "var(--muted)" }}>
+                <span style={{ fontFamily: MONO, fontSize: 22, fontWeight: 700, color: "var(--muted)" }}>
                   #{player.jersey_number ?? "–"}
                 </span>
                 <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text)", textAlign: "center" }}>
@@ -324,7 +301,7 @@ export function Layout1b({
                     ⚠ 5 FALTAS · FORA
                   </span>
                 )}
-                <span style={{ fontSize: 11, color: "var(--muted)" }}>{pts} pts · {reb} res</span>
+                <span style={{ fontSize: 11, color: "var(--muted)" }}>{pts} PTS · {reb} REB</span>
                 <span style={{ fontFamily: MONO, fontSize: 12, fontWeight: 700, color: "var(--text)" }} title="Tempo jogado">⏱ {formatMinutes(stats?.secs_played)}</span>
                 <div style={{ display: "flex", gap: 3 }}>
                   {[1,2,3,4,5].map(i => (
@@ -368,7 +345,7 @@ export function Layout1b({
       <div style={{ background: "var(--panel)", border: "1px solid var(--line)", borderRadius: 16, padding: "10px 18px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
           <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.1em", color: "var(--muted)", textTransform: "uppercase" }}>
-            LOGGED · {plays.length} plays
+            ÚLTIMAS JOGADAS · {plays.length}
           </span>
           <span style={{ fontSize: 11, color: "var(--muted)" }}>Toca no × para anular qualquer jogada</span>
         </div>
